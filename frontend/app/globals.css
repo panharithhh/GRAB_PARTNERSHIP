@@ -1,0 +1,141 @@
+/* Event Partner design values. The only file with colour codes. Rules: frontend/AGENTS.md */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #152018;
+  --card: #ffffff;
+  --card-foreground: #152018;
+  --popover: #ffffff;
+  --popover-foreground: #152018;
+  --primary: #4fae5a;
+  --primary-foreground: #ffffff;
+  --primary-hover: #43994d;
+  --secondary: #eaefea;
+  --secondary-foreground: #152018;
+  --muted: #eaefea;
+  --muted-foreground: #526055;
+  --accent: #eaefea;
+  --accent-foreground: #152018;
+  --destructive: #b3261e;
+  --border: #d5dcd5;
+  --input: #d5dcd5;
+  --ring: #1b5a9e;
+  --sidebar: #f4f6f4;
+  --selected: #e2f3e4;
+  --selected-foreground: #1f5a2a;
+  --highlight: #f5a524;
+  --info: #1b5a9e;
+  --info-soft: #e3edf9;
+  --wait: #7a4a00;
+  --wait-soft: #fcedcc;
+  --good: #1f6b3a;
+  --good-soft: #e0f2e4;
+  --danger: #b3261e;
+  --danger-soft: #fbe8e6;
+  --shadow-decision: 0 1px 2px rgb(21 32 24 / 0.06), 0 12px 32px rgb(21 32 24 / 0.1);
+}
+
+.dark {
+  --background: #18201a;
+  --foreground: #e9efe9;
+  --card: #18201a;
+  --card-foreground: #e9efe9;
+  --popover: #18201a;
+  --popover-foreground: #e9efe9;
+  --primary: #4fae5a;
+  --primary-foreground: #ffffff;
+  --primary-hover: #43994d;
+  --secondary: #242e26;
+  --secondary-foreground: #e9efe9;
+  --muted: #242e26;
+  --muted-foreground: #a9b6ab;
+  --accent: #242e26;
+  --accent-foreground: #e9efe9;
+  --destructive: #b9322a;
+  --border: #364238;
+  --input: #364238;
+  --ring: #a3c9f4;
+  --sidebar: #101611;
+  --selected: #1b3c22;
+  --selected-foreground: #a5dfad;
+  --highlight: #f5b043;
+  --info: #a3c9f4;
+  --info-soft: #18314d;
+  --wait: #f4cb80;
+  --wait-soft: #43310f;
+  --good: #a5dbb0;
+  --good-soft: #193a22;
+  --danger: #f4aca6;
+  --danger-soft: #4a1e1a;
+  --shadow-decision: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.35);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-highlight: var(--highlight);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-wait: var(--wait);
+  --color-wait-soft: var(--wait-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --text-xs: 0.78125rem; /* 12.5px, the smallest text */
+  --text-title: 1.3125rem; /* 21px, page titles and key numbers */
+  --text-title--line-height: 1.25;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem; /* buttons, inputs, score */
+  --radius-lg: 0.75rem; /* cards, dialogs */
+  --radius-xl: 1.125rem; /* messages, ticket */
+  --shadow-decision: var(--shadow-decision);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background font-sans text-sm text-foreground antialiased; }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+}
+
+@layer components {
+  /* The border of RequestTicket: a coloured strip, a dashed line and two round cuts */
+  .ticket { position: relative; background: linear-gradient(var(--strip), var(--strip)) 0 0 / 22px 100% no-repeat, var(--card); }
+  .ticket::before { content: ""; position: absolute; left: 21px; top: 12px; bottom: 12px; border-left: 2px dashed var(--card); }
+  .ticket::after {
+    content: ""; position: absolute; left: 13px; width: 18px; top: -1px; bottom: -1px; pointer-events: none;
+    background:
+      radial-gradient(circle at 50% 0, var(--background) 8px, var(--border) 8.5px 9px, transparent 9.5px) top / 18px 10px no-repeat,
+      radial-gradient(circle at 50% 100%, var(--background) 8px, var(--border) 8.5px 9px, transparent 9.5px) bottom / 18px 10px no-repeat;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}

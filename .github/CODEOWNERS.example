@@ -1,0 +1,11 @@
+# GitHub asks the right person to review. Put in the real usernames, then rename this file to CODEOWNERS.
+# Each owner needs write access to the repo.
+/db/                              @FS1-USERNAME
+/backend/                         @FS1-USERNAME
+/backend/app/bot/                 @FS3-USERNAME
+/backend/app/services/storage.py  @FS3-USERNAME
+/backend/app/services/telegram.py @FS3-USERNAME
+/backend/app/services/limits.py   @FS3-USERNAME
+/backend/app/ai/                  @AI1-USERNAME @AI2-USERNAME
+/frontend/                        @FS2-USERNAME
+/samples/                         @AI1-USERNAME

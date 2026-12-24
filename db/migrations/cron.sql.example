@@ -1,0 +1,9 @@
+-- Run after the backend is online. Turn on pg_cron and pg_net in Supabase first.
+-- 1. In Supabase Vault, save two secrets: backend_url and cron_secret.
+-- 2. Then run this. It calls the backend every minute.
+select cron.schedule('run-jobs', '* * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'backend_url') || '/api/v1/internal/run-jobs',
+    headers := jsonb_build_object('X-Cron-Secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret'))
+  );
+$$);

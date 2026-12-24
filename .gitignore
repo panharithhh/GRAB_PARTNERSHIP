@@ -1,0 +1,18 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+.next/
+.DS_Store
+# Never commit proposals
+*.pdf
+next-env.d.ts
+*.tsbuildinfo
+/frontend/out/
+.vercel
+
+# results of the model test, they hold proposal text
+samples/runs/
