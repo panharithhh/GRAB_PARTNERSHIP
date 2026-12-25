@@ -2,7 +2,7 @@
 
 These rules keep every page looking the same, whoever builds it and whichever AI tool they use. Read `../AGENTS.md` first, then this file, before you create or change any page.
 
-**Tools:** Next.js, TypeScript, Tailwind CSS 4, shadcn/ui, Lucide icons, next-themes. All are installed. Do not add another UI library, icon set or font.
+**Tools:** Next.js, TypeScript, Tailwind CSS 4, shadcn/ui, Lucide icons, next-themes, zod validation, react-hook form. All are installed. Do not add another UI library, icon using ICONSAX or font.
 
 ## Before you write a page
 1. Open the page in the prototype. It is the truth for layout and words: https://claude.ai/artifact/LQLLdWGARxuc9hi3GCWt6j
@@ -185,4 +185,25 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
+# Forms & Validation (React Hook Form + Next.js)
+
+## Stack & Libraries
+- **Form State:** `react-hook-form`
+- **Validation:** `zod` with `@hookform/resolvers/zod`
+- **Mutations:** Next.js Server Actions (`"use server"`)
+
+## Conventions
+- **Client Boundary:** Always mark form components with `"use client"` at the top of the file. Keep page wrappers as Server Components.
+- **Shared Schemas:** Define Zod schemas in a shared file (e.g., `lib/schemas/*.ts`) and infer TypeScript types using `z.infer<typeof schema>`. Reuse the exact same schema on both client and server.
+- **Resolver Setup:** Initialize `useForm` with `resolver: zodResolver(schema)` and explicit `defaultValues` for every field to prevent uncontrolled-to-controlled warnings.
+- **Server Action Integration:**
+  - Call Server Actions inside `handleSubmit(onSubmit)` or via the `<Form control={control} action={serverAction}>` component.
+  - Use `formState.isSubmitting` to disable submit buttons and show loading states.
+  - Map server-side validation failures back to fields using `setError("fieldName", { message })` and general errors to `setError("root.server", { message })`.
+
+## Don'ts
+- **Never trust client validation alone:** Always re-validate incoming payloads with `schema.safeParse(data)` inside the Server Action before mutating data.
+- **Do not use `useState` for form inputs:** Let `register` or `<Controller>` manage input state.
+- **Do not import server-only modules** (database clients, secrets) into files containing `useForm`.
+- **Do not swallow Server Action errors:** Always return structured `{ ok: boolean, fieldErrors?, formError? }` responses from actions rather than throwing unhandled exceptions for expected validation errors.
 <!-- END:nextjs-agent-upgrade -->
