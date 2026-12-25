@@ -10,7 +10,7 @@ These are safe to share with the team. They are not secrets.
 | What | Address |
 |---|---|
 | Backend health check | https://grab-partnership.onrender.com/health |
-| API base | `https://grab-partnership.onrender.com/api/v1` |
+| API docs (FastAPI) | https://grab-partnership.onrender.com/docs |
 | Supabase URL | `https://fsousnhphnetwcfoykrn.supabase.co` |
 | Supabase publishable key | `sb_publishable_TlBmvrs8rvh37hQYUK2H-w_n_wO-In_` |
 | Telegram bot | [@event_partner_bot](https://t.me/event_partner_bot). It does not reply yet |
@@ -18,7 +18,7 @@ These are safe to share with the team. They are not secrets.
 | Portal | Not online yet (FS2) |
 
 - The free server sleeps, so the first call can take about a minute.
-- For the portal, put these in `frontend/.env.local` as `NEXT_PUBLIC_API_URL` (the API base), `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- For the portal, put these in `frontend/.env.local` as `NEXT_PUBLIC_API_URL` (`https://grab-partnership.onrender.com/api/v1`), `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 - To sign in, see "Test logins" in [`docs/SETUP.md`](docs/SETUP.md).
 - Secret keys are never written here. See "Which key goes where" in `docs/SETUP.md`.
 
