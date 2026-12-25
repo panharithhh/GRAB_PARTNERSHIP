@@ -68,17 +68,6 @@ To check that R2, Supabase, Telegram, Gemini, OpenRouter and Render all work wit
 cd db/tests && npm ci && npm test    # 92 checks pass
 ```
 
-## Test logins (temporary)
-Each of the 5 team members has two logins. The password is `123456` for all of them.
-
-| Role | Email |
-|---|---|
-| Admin | Your normal email |
-| Reviewer | The same email with `+review` before the @, like `name+review@gmail.com` |
-
-- **For testing only, with made-up proposals.** The backend is online, so anyone who guesses this password can get in.
-- **We will revoke it.** Before the user tests start, FS1 changes all 10 passwords and removes this section. Do not write the new ones in Git.
-
 ## Which key goes where
 | Key | Where |
 |---|---|
