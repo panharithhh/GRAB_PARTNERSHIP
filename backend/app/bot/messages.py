@@ -61,3 +61,11 @@ WHO = "I’m the Event Partner bot, not a person. I can answer common questions 
 OFF_TOPIC = "Sorry, I can only help with event sponsorship."
 ONLY_TEAM_DECIDES = "Only our team can decide that. Please send your proposal, and we will reply here."
 OTHER_GRAB = "Sorry, I can only help with event sponsorship. For rides, food or payments, please use the help page in the Grab app."
+
+ASK_NAME = "Your name"
+ASK_ORGANIZATION = "Your organization"
+ASK_PHONE = "Your phone number"
+PHONE_TOO_SHORT = "That phone number looks too short."
+PHONE_NOT_VALID = "Please send a phone number with 8 to 15 digits."
+THANK_YOU = "Thank you!"
+HELLO = "Hello! How can we help?"
