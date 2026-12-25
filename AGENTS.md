@@ -60,3 +60,4 @@ Free kit, "Handled by" or "Take over", a private PDF link that expires, "not sur
 - Add a test for the new behaviour
 - If you changed a rule, add a line to `docs/DECISIONS.md`
 - List the files you changed. Do not commit or push unless the person asks
+- Commits and pull requests show only the person. Never add Claude or another AI tool as author or co-author, and no "Generated with" line or session link
