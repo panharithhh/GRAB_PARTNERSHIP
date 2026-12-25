@@ -5,7 +5,9 @@ export function NotBuilt({ title, cases }: { title: string; cases: string }) {
   return (
     <>
       <PageTitle>{title}</PageTitle>
-      <p className="text-muted-foreground">Not built yet. Test cases: {cases}</p>
+      <p className="text-muted-foreground">
+        Not built yet. Test cases: {cases}
+      </p>
     </>
   );
 }

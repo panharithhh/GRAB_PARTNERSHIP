@@ -3,7 +3,13 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const THEMES = [
   ["light", "Light", Sun],
@@ -24,7 +30,11 @@ export function ThemeSwitch() {
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
           {THEMES.map(([value, label, Icon]) => (
-            <DropdownMenuRadioItem key={value} value={value} className="min-h-10">
+            <DropdownMenuRadioItem
+              key={value}
+              value={value}
+              className="min-h-10"
+            >
               <Icon /> {label}
             </DropdownMenuRadioItem>
           ))}
