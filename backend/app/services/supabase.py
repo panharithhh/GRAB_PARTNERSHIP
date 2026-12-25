@@ -277,3 +277,36 @@ def rules_version(version: int) -> dict | None:
 
 def budget_left() -> float:
     return _rpc("budget_left", {})
+
+
+# Chat.
+
+def conversations() -> list[dict]:
+    return db().table("conversations").select("organizer_id,archived_at").limit(500).execute().data
+
+
+def recent_messages(organizer_id: str | None = None) -> list[dict]:
+    query = db().table("messages").select("*")
+    if organizer_id:
+        query = query.eq("organizer_id", organizer_id)
+    return query.order("id", desc=True).limit(1000).execute().data
+
+
+def get_settings() -> dict:
+    return db().table("settings").select("*").eq("id", 1).limit(1).execute().data[0]
+
+
+def add_staff_message(organizer_id: str, staff_id: str, body: str, reply_to: int | None, request_id: str | None) -> int:
+    """Saved as "waiting", so the database adds the send job by itself."""
+    row = {"organizer_id": organizer_id, "sender": "staff", "staff_id": staff_id, "body": body, "delivery": "waiting",
+           "reply_to": reply_to, "request_id": request_id}
+    return db().table("messages").insert(row).execute().data[0]["id"]
+
+
+def mark_answered(message_id: int, staff_id: str) -> None:
+    row = {"needs_reply": False, "handled_at": _now(), "handled_by": staff_id}
+    db().table("messages").update(row).eq("id", message_id).execute()
+
+
+def set_quiet_until(organizer_id: str, until: str) -> None:
+    db().table("conversations").update({"quiet_until": until}).eq("organizer_id", organizer_id).execute()
