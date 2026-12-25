@@ -2,7 +2,7 @@
 
 These rules keep every page looking the same, whoever builds it and whichever AI tool they use. Read `../AGENTS.md` first, then this file, before you create or change any page.
 
-**Tools:** Next.js, TypeScript, Tailwind CSS 4, shadcn/ui, Lucide icons, next-themes. All are installed. Do not add another UI library, icon using ICONSAX or font.
+**Tools:** Next.js, TypeScript, Tailwind CSS 4, shadcn/ui, Lucide icons, next-themes, zod validation, react-hook form. All are installed. Do not add another UI library, icon using ICONSAX or font.
 
 ## Before you write a page
 1. Open the page in the prototype. It is the truth for layout and words: https://claude.ai/artifact/LQLLdWGARxuc9hi3GCWt6j

@@ -16,6 +16,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
+      position="top-right"
+      richColors
+      closeButton
+      expand={false}
+      duration={4000}
+      offset={{ top: 20, right: 20 }}
+      mobileOffset={{ top: 12, right: 12, left: 12 }}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -32,6 +39,17 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
+      toastOptions={{
+        classNames: {
+          toast: "border bg-card text-foreground shadow-decision",
+          success: "border-good bg-good-soft text-good",
+          error: "border-danger bg-danger-soft text-danger",
+          warning: "border-wait bg-wait-soft text-wait",
+          info: "border-info bg-info-soft text-info",
+          loading: "border bg-card text-foreground",
+          closeButton: "border-border bg-card text-muted-foreground hover:bg-accent",
+        },
+      }}
       {...props}
     />
   )
