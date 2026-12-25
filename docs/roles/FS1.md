@@ -25,7 +25,7 @@ Read AGENTS.md first. Read docs/SETUP.md. Help me do steps 1, 2, 4 and 5, one at
 
 ### 1.2 The job runner and the score
 ```
-Read AGENTS.md first. Read docs/ERD.md and backend/app/services/scoring.py. Build services/jobs.py: take waiting jobs from processing_jobs, run them, try 3 times, and find jobs that stopped in the middle with started_at. Two runs at the same time must not take the same job. Then build the score_request job: read score_facts from proposal_files.ai_result, use points, score and rule_checks from scoring.py with the newest rules_versions, save score, score_parts, rule_checks and rules_version. After it, add an advice job and a group_alert job. The alert must go out even if the advice fails. Call the runner from /internal/run-jobs. Add tests without real services.
+Read AGENTS.md first. Read docs/ERD.md and backend/app/services/scoring.py. Build services/jobs.py: take waiting jobs from processing_jobs, run them, try 3 times, and find jobs that stopped in the middle with started_at. Two runs at the same time must not take the same job. FS3 adds the read_proposal job with the key read_proposal:{file_id} and the input {"file_id": "..."}. Send it to AI1's function in ai/read_proposal.py. Then build the score_request job: read score_facts from proposal_files.ai_result, use points, score and rule_checks from scoring.py with the newest rules_versions, save score, score_parts, rule_checks and rules_version. After it, add an advice job and a group_alert job. The alert must go out even if the advice fails. Call the runner from /internal/run-jobs. Add tests without real services.
 ```
 | | |
 |---|---|
