@@ -310,3 +310,13 @@ def mark_answered(message_id: int, staff_id: str) -> None:
 
 def set_quiet_until(organizer_id: str, until: str) -> None:
     db().table("conversations").update({"quiet_until": until}).eq("organizer_id", organizer_id).execute()
+
+
+# Budget page.
+
+def approved_since(start: str) -> list[dict]:
+    return db().table("requests").select("agreed_amount").eq("status", "approved").gte("approved_at", start).execute().data
+
+
+def open_offers() -> list[dict]:
+    return db().table("offers").select("amount").eq("status", "open").execute().data
