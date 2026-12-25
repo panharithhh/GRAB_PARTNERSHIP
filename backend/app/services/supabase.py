@@ -255,3 +255,25 @@ def set_delivery(message_id: int, delivery: str, tg_message_id: int | None = Non
     if tg_message_id is not None:
         row["tg_message_id"] = tg_message_id
     db().table("messages").update(row).eq("id", message_id).execute()
+
+
+# Reading for the portal.
+
+def all_requests() -> list[dict]:
+    return db().table("requests").select("*").order("submitted_at", desc=True).limit(500).execute().data
+
+
+def rows_in(table: str, fields: str, column: str, values: list) -> list[dict]:
+    """Rows whose column is one of the values. Table and column names come from our code, never from a user."""
+    if not values:
+        return []
+    return db().table(table).select(fields).in_(column, values).execute().data
+
+
+def rules_version(version: int) -> dict | None:
+    rows = db().table("rules_versions").select("*").eq("version", version).limit(1).execute().data
+    return rows[0] if rows else None
+
+
+def budget_left() -> float:
+    return _rpc("budget_left", {})

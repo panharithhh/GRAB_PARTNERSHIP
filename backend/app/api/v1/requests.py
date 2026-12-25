@@ -1,11 +1,11 @@
-"""Staff: requests and decisions. Every decision works. The lists and the PDF are still TODO, see docs/API.md. Owner: FS1"""
+"""Staff: the request list, one request, and decisions. See docs/API.md. Owner: FS1"""
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.models.requests import ApproveCounterIn, ApproveIn, AskIn, DeclineIn, OfferIn
 from app.security import Staff, current_staff
-from app.services import supabase
+from app.services import supabase, views
 
 router = APIRouter(prefix="/requests", tags=["requests"])
 
@@ -16,6 +16,19 @@ def _run(fn, *args):
     except supabase.RuleError as err:
         code = str(err)
         raise HTTPException(404 if code == "not_found" else 409, code) from err
+
+
+@router.get("")
+def request_list(status: str | None = None, q: str = "", sort: str = "newest", _: Staff = Depends(current_staff)) -> dict:
+    return views.request_list(status, q.strip(), sort)
+
+
+@router.get("/{request_id}")
+def request_detail(request_id: UUID, _: Staff = Depends(current_staff)) -> dict:
+    found = views.request_detail(str(request_id))
+    if not found:
+        raise HTTPException(404, "not_found")
+    return found
 
 
 @router.post("/{request_id}/approve")
