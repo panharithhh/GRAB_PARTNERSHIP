@@ -91,14 +91,19 @@ def build_advice(answers: JevAnswers, *, rule_checks: list[dict], parts: dict[st
 PRIVATE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|(?:\+?855|\b0)[\s.-]?\d{1,2}(?:[\s.-]?\d){5,8}\b")   # emails and phone numbers
 
 
+def remove_private(request: dict, text) -> str:
+    """Takes out emails, phone numbers and the contact person's full name. It can't find another person's name."""
+    text = PRIVATE.sub("[removed]", str(text or ""))
+    for private in (request.get("contact_name"), request.get("phone")):
+        if private and private.strip():
+            text = re.sub(rf"(?<!\w){re.escape(private.strip())}(?!\w)", "[removed]", text, flags=re.I)
+    return text
+
+
 def jev_state(request: dict, packages: list[dict], facts: ScoreFacts, weights: dict[str, int], budget_left: float) -> dict:
     """What Jev may see. `request` is the row from `requests`. Fields are picked one by one, so a new column is never sent by itself."""
     def clean(text) -> str:
-        text = PRIVATE.sub("[removed]", str(text or ""))
-        for private in (request.get("contact_name"), request.get("phone")):
-            if private and private.strip():
-                text = re.sub(rf"(?<!\w){re.escape(private.strip())}(?!\w)", "[removed]", text, flags=re.I)
-        return text
+        return remove_private(request, text)
 
     return {
         "event": {
