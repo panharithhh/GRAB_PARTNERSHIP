@@ -4,24 +4,6 @@ Helps Grab Cambodia staff review event sponsorship proposals. Organizers use a T
 
 **New here? Open [`START-HERE.md`](START-HERE.md).** It takes 10 minutes.
 
-## Live app
-These are safe to share with the team. They are not secrets.
-
-| What | Address |
-|---|---|
-| Backend health check | https://grab-partnership.onrender.com/health |
-| API docs (FastAPI) | https://grab-partnership.onrender.com/docs |
-| Supabase URL | `https://fsousnhphnetwcfoykrn.supabase.co` |
-| Supabase publishable key | `sb_publishable_TlBmvrs8rvh37hQYUK2H-w_n_wO-In_` |
-| Telegram bot | [@event_partner_bot](https://t.me/event_partner_bot). It does not reply yet |
-| Kanban board | https://github.com/users/panharithhh/projects/6 |
-| Portal | Not online yet (FS2) |
-
-- The free server sleeps, so the first call can take about a minute.
-- For the portal, put these in `frontend/.env.local` as `NEXT_PUBLIC_API_URL` (`https://grab-partnership.onrender.com/api/v1`), `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-- To sign in, see "Test logins" in [`docs/SETUP.md`](docs/SETUP.md).
-- Secret keys are never written here. See "Which key goes where" in `docs/SETUP.md`.
-
 ## Folders
 | Folder | What |
 |---|---|
