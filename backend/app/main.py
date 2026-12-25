@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import internal, requests, webhooks
+from app.api.v1 import admin, internal, requests, webhooks
 from app.config import settings
 
 app = FastAPI(title="Event Partner")
@@ -12,7 +12,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
-for part in (webhooks, requests, internal):
+for part in (webhooks, requests, admin, internal):
     app.include_router(part.router, prefix="/api/v1")
 
 

@@ -61,6 +61,8 @@ cp .env.example .env         # then fill it in
 ```
 Open http://localhost:8000/health. Make the two secrets with `openssl rand -hex 24`.
 
+To check that R2, Supabase, Telegram, Gemini, OpenRouter and Render all work with your keys: `.venv/bin/python -m scripts.check_services`. It is free and never prints a key.
+
 ## 8. Test the database on your computer
 ```bash
 cd db/tests && npm ci && npm test    # 92 checks pass
