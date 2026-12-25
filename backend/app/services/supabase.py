@@ -320,3 +320,32 @@ def approved_since(start: str) -> list[dict]:
 
 def open_offers() -> list[dict]:
     return db().table("offers").select("amount").eq("status", "open").execute().data
+
+
+# Reminders. Each reminded_at column makes sure a reminder is sent once.
+
+def requests_waiting() -> list[dict]:
+    fields = "id,code,name,organizer_id,status,status_at,submitted_at,score,staff_reminded_at"
+    return db().table("requests").select(fields).in_("status", ["submitted", "in_discussion"]).execute().data
+
+
+def questions_to_remind(asked_before: str) -> list[dict]:
+    return (db().table("info_requests").select("id,request_id").is_("answered_at", "null").is_("reminded_at", "null")
+            .lt("asked_at", asked_before).execute().data)
+
+
+def offers_to_remind(ends_before: str) -> list[dict]:
+    """Open offers that were delivered, end soon and have no reminder yet."""
+    rows = (db().table("offers").select("id,request_id,amount,ends_at,delivered_at").eq("status", "open")
+            .is_("reminded_at", "null").lt("ends_at", ends_before).execute().data)
+    return [r for r in rows if r["delivered_at"]]
+
+
+def mark_reminded(table: str, column: str, row_id, at: str) -> None:
+    db().table(table).update({column: at}).eq("id", row_id).execute()
+
+
+def add_bot_message(organizer_id: str, request_id: str, body: str) -> None:
+    """Saved as "waiting", so the database adds the send job by itself."""
+    row = {"organizer_id": organizer_id, "request_id": request_id, "sender": "bot", "body": body, "delivery": "waiting"}
+    db().table("messages").insert(row).execute()

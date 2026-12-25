@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.security import admin_only
-from app.services import jobs, supabase
+from app.services import jobs, reminders, supabase
 
 ID = "00000000-0000-0000-0000-000000000001"
 APPROVE = f"/api/v1/requests/{ID}/approve"
@@ -104,6 +104,7 @@ def test_telegram_secret_and_duplicates(client, monkeypatch):
 
 
 def test_cron_secret(client, monkeypatch):
-    monkeypatch.setattr(jobs, "run", lambda: 0)
+    for target, name in ((jobs, "run"), (reminders, "run"), (supabase, "close_due")):
+        monkeypatch.setattr(target, name, lambda: 0)
     assert client.post("/api/v1/internal/run-jobs").status_code == 403
     assert client.post("/api/v1/internal/run-jobs", headers={"X-Cron-Secret": "test-cron-secret-1"}).status_code == 200
