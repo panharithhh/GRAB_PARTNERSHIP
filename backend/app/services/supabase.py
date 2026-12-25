@@ -1,7 +1,9 @@
 """The only file that talks to the database. Other files call these functions."""
+from datetime import datetime, timezone
 from functools import lru_cache
 
 import httpx
+from postgrest.exceptions import APIError
 from supabase import Client, create_client
 
 from app.config import settings
@@ -118,3 +120,68 @@ def close_due() -> int:
 def clean_old() -> int:
     """Deletes Telegram updates and finished jobs older than 30 days. Once a day is enough."""
     return _rpc("clean_old", {})
+
+
+# Admin pages. updated_by makes the database write the change into admin_log.
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def add_rules_version(values: dict, staff_id: str) -> int:
+    newest = db().table("rules_versions").select("low_score_below").order("version", desc=True).limit(1).execute().data[0]
+    row = {**values, "low_score_below": newest["low_score_below"], "created_by": staff_id}
+    return db().table("rules_versions").insert(row).execute().data[0]["version"]
+
+
+def update_settings(values: dict, staff_id: str) -> None:
+    db().table("settings").update({**values, "updated_by": staff_id, "updated_at": _now()}).eq("id", 1).execute()
+
+
+def bot_answers() -> list[dict]:
+    fields = "id,question,answer,other_words,show_as_button,position,updated_at"
+    return db().table("bot_answers").select(fields).is_("removed_at", "null").order("position").order("id").execute().data
+
+
+def _unique_question(query) -> list[dict]:
+    try:
+        return query.execute().data
+    except APIError as err:
+        if err.code == "23505":  # the same question is already there
+            raise RuleError("already_exists") from err
+        raise
+
+
+def add_bot_answer(values: dict, staff_id: str) -> int:
+    return _unique_question(db().table("bot_answers").insert({**values, "updated_by": staff_id}))[0]["id"]
+
+
+def update_bot_answer(answer_id: int, values: dict, staff_id: str) -> bool:
+    row = {**values, "updated_by": staff_id, "updated_at": _now()}
+    return bool(_unique_question(db().table("bot_answers").update(row).eq("id", answer_id).is_("removed_at", "null")))
+
+
+def remove_bot_answer(answer_id: int, staff_id: str) -> bool:
+    """Hidden, not deleted."""
+    row = {"removed_at": _now(), "updated_by": staff_id, "updated_at": _now()}
+    return bool(db().table("bot_answers").update(row).eq("id", answer_id).is_("removed_at", "null").execute().data)
+
+
+def open_bot_questions() -> list[dict]:
+    """Questions the bot could not fully answer. No organizer details."""
+    return (db().table("bot_questions").select("id,question,result,created_at").in_("result", ["unknown", "partly"])
+            .is_("done_at", "null").order("created_at", desc=True).limit(100).execute().data)
+
+
+def staff_list() -> list[dict]:
+    fields = "user_id,email,display_name,role,joined_at,disabled_at"
+    return db().table("staff").select(fields).order("display_name").execute().data
+
+
+def update_staff(user_id: str, role: str | None, disabled: bool | None, staff_id: str) -> bool:
+    row: dict = {"updated_by": staff_id}
+    if role is not None:
+        row["role"] = role
+    if disabled is not None:
+        row["disabled_at"] = _now() if disabled else None
+    return bool(db().table("staff").update(row).eq("user_id", user_id).execute().data)

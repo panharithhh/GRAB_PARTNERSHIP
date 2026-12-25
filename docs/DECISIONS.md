@@ -4,6 +4,7 @@ The newest is at the top. When something changes, add a new line. Do not edit ol
 
 | ID | Date | Decision | Why |
 |---|---|---|---|
+| D-58 | 25 Dec 2026 | An admin cannot turn off or demote their own account | So there is always at least one admin |
 | D-57 | 25 Dec 2026 | Testing: a model that is free on Vercel AI Gateway first (`VERCEL_AI`). If not, the free Gemini key for Gemini, and OpenRouter for Jev, Gemma and other small models. The deployed app uses only the Gemini key and OpenRouter. Completes D-23 and D-39 | The lowest cost while we test |
 | D-56 | 24 Dec 2026 | Test: made-up PDFs only. Two people decide each PDF before they see Jev's answer. Targets: 90% of details correct, and Jev agrees with them on 8 of 10 | Without this we can't say that the AI is good |
 | D-55 | 24 Dec 2026 | AI writes a draft only when staff tap "Write a draft", for Ask for info or a counter offer. Staff type the amount. Completes D-42 | No calls for a decision that staff don't choose |
