@@ -4,7 +4,25 @@ Order of steps, run by LangGraph:  ask Jev -> read_answers -> build_advice -> sa
 Send Jev only the event details, the score with its notes, the rule results, the amount asked and the budget left.
 Never send a person's name, a phone number, quotes from the PDF or the PDF itself.
 """
+import logging
+import re
+import time
+from collections.abc import Callable
+from typing import TypedDict
+
+import httpx
+from langgraph.graph import END, START, StateGraph
+
+from app.config import settings
 from app.models.advice import Advice, JevAnswers
+from app.models.proposal import ScoreFacts
+from app.services.scoring import points, score_notes
+
+log = logging.getLogger(__name__)
+
+URL = "https://openrouter.ai/api/v1/decisions"
+MODEL = "typesafe/jev-1.16"
+TRIES = 3
 
 RISK_FROM = 0.5   # a risk becomes a warning from here
 SURE_FROM = 0.5   # below this the portal shows "AI is not sure"
@@ -70,6 +88,122 @@ def build_advice(answers: JevAnswers, *, rule_checks: list[dict], parts: dict[st
     return Advice(suggestion=answers.suggestion, sure=answers.confidence >= SURE_FROM, reasons=reasons[:3], answers=answers, model=model)
 
 
-# TODO AI2: ask_jev(details) -> dict. POST https://openrouter.ai/api/v1/decisions with {"model", "state", "questions": QUESTIONS}
-#   and "provider": {"data_collection": "deny"}. Bring the call with the retries from the team's notebook.
-# TODO AI2: the LangGraph steps. If Jev fails 3 times, save nothing. Staff still get the alert, and see "No advice right now".
+PRIVATE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|(?:\+?855|\b0)[\s.-]?\d{1,2}(?:[\s.-]?\d){5,8}\b")   # emails and phone numbers
+
+
+def jev_state(request: dict, packages: list[dict], facts: ScoreFacts, weights: dict[str, int], budget_left: float) -> dict:
+    """What Jev may see. `request` is the row from `requests`. Fields are picked one by one, so a new column is never sent by itself."""
+    def clean(text) -> str:
+        text = PRIVATE.sub("[removed]", str(text or ""))
+        for private in (request.get("contact_name"), request.get("phone")):
+            if private and private.strip():
+                text = re.sub(rf"(?<!\w){re.escape(private.strip())}(?!\w)", "[removed]", text, flags=re.I)
+        return text
+
+    return {
+        "event": {
+            "name": clean(request["name"]), "type": clean(request["event_type"]), "city": clean(request["city"]),
+            "date": str(request["event_date"]), "venue": clean(request["venue"]), "expected_people": request["people"],
+            "support_needed": clean(request["support_note"]),
+            "packages": [{"name": clean(p["name"]), "price_usd": float(p["amount"]), "includes": clean(p["includes"])} for p in packages],
+        },
+        "score": {"total_out_of_100": request["score"], "points_after_weight": request["score_parts"], "weights": weights, "notes": score_notes(facts)},
+        "rules": [{"rule": c["rule"], "passed": c["ok"], "result": clean(c["text"])} for c in request["rule_checks"]],
+        "amount_asked_usd": float(request["support_amount"]),
+        "budget_left_usd": float(budget_left),
+    }
+
+
+class JevRefused(Exception):
+    """Trying again does not help: a wrong key, no money left or a wrong request."""
+
+
+def ask_jev(state: dict) -> dict:
+    """One call. Returns the "answers" part of the reply."""
+    key = settings().openrouter_api_key
+    if not key:
+        raise JevRefused("OPENROUTER_API_KEY is empty")
+    body = {"model": MODEL, "state": state, "questions": QUESTIONS, "provider": {"data_collection": "deny"}}
+    reply = httpx.post(URL, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=20)
+    if reply.status_code in (400, 401, 402, 403, 404, 413):
+        raise JevRefused(f"OpenRouter said {reply.status_code}")
+    reply.raise_for_status()
+    return reply.json()["answers"]
+
+
+class Steps(TypedDict, total=False):
+    state: dict                      # what Jev sees
+    facts: dict                      # what build_advice needs
+    save: Callable[[dict], object]
+    tries: int
+    stop: bool
+    raw: dict | None
+    answers: JevAnswers | None
+    advice: Advice
+
+
+def _failed(step: str, err: Exception) -> None:
+    # only the kind of error. The full text can hold proposal details
+    log.warning("Jev advice, %s: %s", step, err if isinstance(err, JevRefused) else type(err).__name__)
+
+
+def _ask(s: Steps) -> Steps:
+    tries = s.get("tries", 0) + 1
+    if tries > 1:
+        time.sleep(tries - 1)
+    try:
+        return {"tries": tries, "raw": ask_jev(s["state"])}
+    except Exception as err:
+        _failed("ask", err)
+        return {"tries": tries, "raw": None, "stop": isinstance(err, JevRefused)}
+
+
+def _read(s: Steps) -> Steps:
+    try:
+        return {"answers": read_answers(s["raw"])}
+    except Exception as err:   # an answer is missing or has a wrong shape
+        _failed("read answers", err)
+        return {"answers": None}
+
+
+def _build(s: Steps) -> Steps:
+    return {"advice": build_advice(s["answers"], **s["facts"], model=MODEL)}
+
+
+def _save(s: Steps) -> Steps:
+    s["save"](s["advice"].model_dump(mode="json"))
+    return {}
+
+
+def _again(s: Steps) -> str:
+    return END if s.get("stop") or s["tries"] >= TRIES else "ask"
+
+
+def _graph():
+    g = StateGraph(Steps)
+    for name, step in (("ask", _ask), ("read_answers", _read), ("build_advice", _build), ("save", _save)):
+        g.add_node(name, step)
+    g.add_edge(START, "ask")
+    g.add_conditional_edges("ask", lambda s: "read_answers" if s["raw"] is not None else _again(s), ["ask", "read_answers", END])
+    g.add_conditional_edges("read_answers", lambda s: "build_advice" if s["answers"] else _again(s), ["ask", "build_advice", END])
+    g.add_edge("build_advice", "save")
+    g.add_edge("save", END)
+    return g.compile()
+
+
+GRAPH = _graph()
+
+
+def run_advice(*, request: dict, packages: list[dict], facts: ScoreFacts, weights: dict[str, int], budget_left: float,
+               save: Callable[[dict], object]) -> Advice | None:
+    """The advice job. `save` gets the JSON for requests.advice.
+
+    None means Jev failed: nothing is saved, no error is raised, and staff see "No advice right now". It already tries 3 times,
+    so the job runner must not try again. Only a failed `save` raises an error. The staff alert is another job and never waits for this one.
+    """
+    done = GRAPH.invoke({
+        "state": jev_state(request, packages, facts, weights, budget_left),
+        "facts": {"rule_checks": request["rule_checks"], "parts": points(facts), "cost": float(request["support_amount"]), "budget_left": float(budget_left)},
+        "save": save,
+    })
+    return done.get("advice")
