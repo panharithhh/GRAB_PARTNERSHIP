@@ -16,6 +16,7 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 API_BASE = "https://api.telegram.org"
 MAX_FILE_BYTES = 20 * 1024 * 1024
+MAX_MESSAGE_LEN = 4096
 MAX_ATTEMPTS = 3
 MAX_RETRY_WAIT = 5
 
@@ -118,9 +119,16 @@ def _extract_message_id(result: Any) -> int:
     return result["message_id"]
 
 
+def _clip_text(text: str) -> str:
+    """Cut messages over Telegram's 4,096-character limit and end with an ellipsis."""
+    if len(text) <= MAX_MESSAGE_LEN:
+        return text
+    return text[: MAX_MESSAGE_LEN - 1] + "…"
+
+
 def send_message(chat_id: int, text: str) -> int:
     """Send plain text (no parse_mode) and return Telegram's message_id."""
-    result = _api_call("sendMessage", {"chat_id": chat_id, "text": text})
+    result = _api_call("sendMessage", {"chat_id": chat_id, "text": _clip_text(text)})
     return _extract_message_id(result)
 
 
@@ -130,7 +138,7 @@ def send_buttons(chat_id: int, text: str, buttons: list[list[dict[str, str]]]) -
         "sendMessage",
         {
             "chat_id": chat_id,
-            "text": text,
+            "text": _clip_text(text),
             "reply_markup": {"inline_keyboard": buttons},
         },
     )

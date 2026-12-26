@@ -43,6 +43,19 @@ _PHONE_LABELS = {"your phone number", "phone number", "phone", "tel", "telephone
 PHONE_MIN_DIGITS = 8
 PHONE_MAX_DIGITS = 15
 MAX_SHORT_TEXT_LEN = 200
+MAX_INCLUDES_LEN = 300
+
+
+def has_meaningful_text(raw: str) -> bool:
+    """True when text contains at least one letter or digit (not only spaces, symbols or emoji)."""
+    return any(ch.isalnum() for ch in raw)
+
+
+def _validate_contact_text(raw: str) -> tuple[str | None, str | None]:
+    s = raw.strip()
+    if not s or len(s) > MAX_SHORT_TEXT_LEN or not has_meaningful_text(s):
+        return None, messages.SHORT_ANSWER
+    return s, None
 
 _MONTHS: dict[str, int] = {
     "jan": 1, "january": 1,
@@ -134,6 +147,7 @@ _KNOWN_EXTRA_EVENT_TYPES = (
 class ContactParseResult:
     updates: dict[str, str] = field(default_factory=dict)
     phone_error: str | None = None  # "short", "long", or "invalid"
+    text_error: str | None = None
 
 
 @dataclass
@@ -251,7 +265,11 @@ def parse_contact(text: str, missing: list[str]) -> ContactParseResult:
             else:
                 result.phone_error = status
         else:
-            result.updates[target] = value
+            val, err = _validate_contact_text(value)
+            if err:
+                result.text_error = err
+            elif val is not None:
+                result.updates[target] = val
         return result
 
     parts = _split_parts(text)
@@ -271,7 +289,11 @@ def parse_contact(text: str, missing: list[str]) -> ContactParseResult:
                     result.phone_error = status
         elif field_name in ("contact_name", "org_name"):
             if field_name in missing and field_name not in result.updates:
-                result.updates[field_name] = value
+                val, err = _validate_contact_text(value)
+                if err:
+                    result.text_error = err
+                elif val is not None:
+                    result.updates[field_name] = val
         else:
             unlabeled.append(value)
 
@@ -291,7 +313,11 @@ def parse_contact(text: str, missing: list[str]) -> ContactParseResult:
 
     ordered_fields = [f for f in ("contact_name", "org_name") if f in missing and f not in result.updates]
     for field_name, value in zip(ordered_fields, remaining_text):
-        result.updates[field_name] = value
+        val, err = _validate_contact_text(value)
+        if err:
+            result.text_error = err
+        elif val is not None:
+            result.updates[field_name] = val
 
     return result
 
@@ -571,7 +597,7 @@ def match_known_event_type(raw: str, event_types: list[str]) -> str | None:
 
 def validate_short_text(raw: str) -> tuple[str | None, str | None]:
     s = raw.strip()
-    if not s or "\n" in s or len(s) > MAX_SHORT_TEXT_LEN:
+    if not s or "\n" in s or len(s) > MAX_SHORT_TEXT_LEN or not has_meaningful_text(s):
         return None, messages.SHORT_ANSWER
     return s, None
 
@@ -998,6 +1024,29 @@ def _parse_whole_usd_amount(raw: str) -> int | None:
     return int(round(amount))
 
 
+def _validate_includes(raw: str | None) -> tuple[str | None, str | None]:
+    if raw is None:
+        return None, None
+    cleaned = raw.strip()
+    if not cleaned:
+        return None, None
+    if len(cleaned) > MAX_INCLUDES_LEN or not has_meaningful_text(cleaned):
+        return None, messages.SHORT_ANSWER
+    return cleaned, None
+
+
+def _finalize_counter(result: CounterParseResult) -> CounterParseResult:
+    if result.error is not None or result.includes is None:
+        return result
+    val, err = _validate_includes(result.includes)
+    if err:
+        result.includes = None
+        result.error = err
+    else:
+        result.includes = val
+    return result
+
+
 def parse_counter(
     text: str,
     *,
@@ -1013,10 +1062,11 @@ def parse_counter(
     # Only includes is still needed: keep the whole trimmed message.
     if need_includes and not need_amount:
         cleaned = _clean_support_note(s) or s
-        if len(cleaned) > MAX_SHORT_TEXT_LEN:
-            result.error = messages.SHORT_ANSWER
+        val, err = _validate_includes(cleaned)
+        if err:
+            result.error = err
             return result
-        result.includes = cleaned
+        result.includes = val
         return result
 
     # Only amount is still needed: whole USD dollars only (0 allowed).
@@ -1042,7 +1092,7 @@ def parse_counter(
         tail = _clean_support_note(no_money.group(1) or "")
         if tail:
             result.includes = tail
-        return result
+        return _finalize_counter(result)
 
     # Split multi-line/semicolon or single-line comma outside numbers like 5,000.
     if "\n" in s or ";" in s:
@@ -1058,7 +1108,7 @@ def parse_counter(
             tail = _clean_support_note(zero_note.group(1))
             if tail:
                 result.includes = tail
-            return result
+            return _finalize_counter(result)
 
         tokens = _MONEY_TOKEN_RE.findall(part)
         if len(tokens) >= 2:
@@ -1075,9 +1125,9 @@ def parse_counter(
             note = _clean_support_note(remainder)
             if note:
                 result.includes = note
-            return result
+            return _finalize_counter(result)
         result.includes = _clean_support_note(part) or part
-        return result
+        return _finalize_counter(result)
 
     amount_parts: list[str] = []
     text_parts: list[str] = []
@@ -1118,7 +1168,7 @@ def parse_counter(
         if cleaned:
             result.includes = cleaned
 
-    return result
+    return _finalize_counter(result)
 
 
 _TYPED_INCLUDES_RE = re.compile(
@@ -1154,7 +1204,7 @@ def _format_typed_includes(raw: str) -> str | None:
         return None
     if cleaned.lower() in _GENERIC_INCLUDES:
         return None
-    if len(cleaned) > MAX_SHORT_TEXT_LEN:
+    if len(cleaned) > MAX_INCLUDES_LEN or not has_meaningful_text(cleaned):
         return None
     if cleaned.lower().startswith(("is that ", "would that ", "does that ", "can you ", "could you ")):
         return None
