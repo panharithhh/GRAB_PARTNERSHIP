@@ -160,6 +160,11 @@ def counter_check_keyboard(offer_id: str) -> list[list[dict[str, str]]]:
     ]
 
 
+def keep_offer_keyboard(offer_id: str) -> list[list[dict[str, str]]]:
+    """Single button to cancel a counter and keep the open offer."""
+    return [[{"text": LABEL_KEEP_OFFER, "callback_data": f"{OFFER_KEEP_PREFIX}{offer_id}"}]]
+
+
 def answer_keyboard(info_id: int) -> list[list[dict[str, str]]]:
     """Answer button attached to a staff question."""
     return [[{"text": LABEL_ANSWER, "callback_data": f"{INFO_ANSWER_PREFIX}{info_id}"}]]

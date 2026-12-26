@@ -19,6 +19,7 @@ _GREETINGS = {
     "good afternoon",
     "good evening",
 }
+_MENU_WORDS = {"menu", "start", "help"}
 _LIST_NUMBER_RE = re.compile(r"^\d+[.)]\s+")
 _NUMBERED_ITEM_RE = re.compile(r"^\s*(\d+)[.)]\s+(.*)$", re.DOTALL)
 _INLINE_NUM_SPLIT_RE = re.compile(r"\s+(?=(?:[1-9]|1\d|20)[.)]\s+)")
@@ -172,6 +173,12 @@ def is_greeting(text: str) -> bool:
     """True only when the entire message is a simple greeting."""
     cleaned = re.sub(r"\s+", " ", text.strip()).rstrip("!.,?").strip().lower()
     return cleaned in _GREETINGS
+
+
+def is_menu_word(text: str) -> bool:
+    """True only when the entire message is 'menu', 'start', or 'help'."""
+    cleaned = re.sub(r"\s+", " ", text.strip()).rstrip("!.,?").strip().lower()
+    return cleaned in _MENU_WORDS
 
 
 def is_question(text: str) -> bool:

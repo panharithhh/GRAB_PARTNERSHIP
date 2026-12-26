@@ -73,7 +73,7 @@ def _handle_closed_or_missing(
         if offer.get("status") in _ALREADY_DECIDED_STATUSES:
             # Second tap on an offer this organizer already decided: silent cleanup only.
             return
-    send_fn(organizer_id, chat_id, messages.OFFER_CLOSED, None)
+    send_fn(organizer_id, chat_id, messages.OFFER_CLOSED, buttons.back_to_menu_keyboard())
 
 
 def _show_open_draft_menu_if_any(organizer_id: str, chat_id: int, send_fn: SendFn) -> None:
@@ -87,20 +87,21 @@ def _show_open_draft_menu_if_any(organizer_id: str, chat_id: int, send_fn: SendF
         )
 
 
-def _counter_prompt_text(counter: dict[str, Any]) -> tuple[str, list[list[dict[str, str]]] | None]:
+def _counter_prompt_text(counter: dict[str, Any]) -> tuple[str, list[list[dict[str, str]]]]:
+    offer_id = counter["offer_id"]
     amount = counter.get("amount")
     includes = counter.get("includes")
     if amount is not None and isinstance(includes, str) and includes.strip():
         amount_label = "No money" if int(amount) == 0 else f"${int(amount):,}"
         return (
             messages.COUNTER_CHECK.format(amount=amount_label, includes=includes.strip()),
-            buttons.counter_check_keyboard(counter["offer_id"]),
+            buttons.counter_check_keyboard(offer_id),
         )
     if amount is None and not includes:
-        return messages.COUNTER_ASK, None
+        return messages.COUNTER_ASK, buttons.keep_offer_keyboard(offer_id)
     if amount is None:
-        return messages.COUNTER_AMOUNT, None
-    return messages.COUNTER_INCLUDES, None
+        return messages.COUNTER_AMOUNT, buttons.keep_offer_keyboard(offer_id)
+    return messages.COUNTER_INCLUDES, buttons.keep_offer_keyboard(offer_id)
 
 
 def repeat_counter_prompt(
@@ -112,14 +113,19 @@ def repeat_counter_prompt(
     data = conversation.get("data") if isinstance(conversation.get("data"), dict) else {}
     counter = data.get("counter")
     if not isinstance(counter, dict) or not counter.get("offer_id"):
-        send_fn(organizer_id, chat_id, messages.COUNTER_ASK, None)
+        send_fn(organizer_id, chat_id, messages.COUNTER_ASK, buttons.back_to_menu_keyboard())
         return
     text, markup = _counter_prompt_text(counter)
+    is_check = (
+        counter.get("amount") is not None
+        and isinstance(counter.get("includes"), str)
+        and bool(counter["includes"].strip())
+    )
     old_check_id = counter.get("check_message_id")
-    if markup is not None and isinstance(old_check_id, int):
+    if is_check and isinstance(old_check_id, int):
         _safe_remove_buttons(chat_id, old_check_id)
     sent_id = send_fn(organizer_id, chat_id, text, markup)
-    if markup is not None and sent_id is not None:
+    if is_check and sent_id is not None:
         updated_counter = {**counter, "check_message_id": sent_id}
         store.update_conversation(organizer_id, data_updates={"counter": updated_counter})
 
@@ -140,7 +146,7 @@ def handle_accept(
             offer, request = _offer_owned_by_chat(offer_id, chat_id)
             if request is not None and not store.has_budget_problem_message(request["id"], offer_id):
                 store.save_budget_problem_message(organizer_id, request["id"], offer_id)
-            send_fn(organizer_id, chat_id, messages.OFFER_NO_BUDGET, None)
+            send_fn(organizer_id, chat_id, messages.OFFER_NO_BUDGET, buttons.back_to_menu_keyboard())
             return
         if reason in ("offer_closed", "already_changed", "not_found"):
             _handle_closed_or_missing(offer_id, organizer_id, chat_id, message_id, conversation, send_fn)
@@ -156,7 +162,7 @@ def handle_accept(
     phone = request["phone"] if request else ""
     contact_days = store.get_delivery_settings()["contact_days"]
     text = f"{messages.THANK_YOU} {messages.CONTACT_SOON.format(days=contact_days, phone=phone)}"
-    send_fn(organizer_id, chat_id, text, None)
+    send_fn(organizer_id, chat_id, text, buttons.back_to_menu_keyboard())
 
 
 def handle_decline_prompt(
@@ -199,7 +205,7 @@ def handle_decline_yes(
     _safe_remove_buttons(chat_id, message_id)
     _safe_remove_buttons(chat_id, store.get_offer_bot_tg_message_id(offer_id))
     _clear_counter_if_matches(organizer_id, conversation, offer_id)
-    send_fn(organizer_id, chat_id, messages.OFFER_DECLINED, None)
+    send_fn(organizer_id, chat_id, messages.OFFER_DECLINED, buttons.back_to_menu_keyboard())
 
 
 def handle_keep_offer(
@@ -221,13 +227,12 @@ def handle_keep_offer(
         return
 
     _clear_counter_state(organizer_id, conversation)
-    send_fn(
-        organizer_id,
-        chat_id,
-        messages.OFFER_KEPT.format(date=format_end_date(offer["ends_at"])),
-        None,
-    )
-    _show_open_draft_menu_if_any(organizer_id, chat_id, send_fn)
+    kept_text = messages.OFFER_KEPT.format(date=format_end_date(offer["ends_at"]))
+    if store.get_open_draft(organizer_id):
+        send_fn(organizer_id, chat_id, kept_text, None)
+        _show_open_draft_menu_if_any(organizer_id, chat_id, send_fn)
+    else:
+        send_fn(organizer_id, chat_id, kept_text, buttons.back_to_menu_keyboard())
 
 
 def handle_counter_start(
@@ -260,7 +265,7 @@ def handle_counter_start(
         "offer_message_id": orig_msg_id or message_id,
     }
     store.update_conversation(organizer_id, step="counter", data_updates={"counter": counter_state})
-    send_fn(organizer_id, chat_id, messages.COUNTER_ASK, None)
+    send_fn(organizer_id, chat_id, messages.COUNTER_ASK, buttons.keep_offer_keyboard(offer_id))
 
 
 def start_counter_from_typed_offer(
@@ -300,8 +305,9 @@ def start_counter_from_typed_offer(
         "offer_message_id": orig_msg_id,
     }
     text_out, markup = _counter_prompt_text(counter_state)
+    is_check = amount is not None and isinstance(includes, str) and bool(includes.strip())
     sent_id = send_fn(organizer_id, chat_id, text_out, markup)
-    if markup is not None and sent_id is not None:
+    if is_check and sent_id is not None:
         counter_state["check_message_id"] = sent_id
 
     store.update_conversation(
@@ -341,8 +347,8 @@ def handle_counter_text(
 
     parsed = parse_answers.parse_counter(text, need_amount=need_amount, need_includes=need_includes)
     if parsed.error:
-        prompt, _ = _counter_prompt_text(counter)
-        send_fn(organizer_id, chat_id, f"{parsed.error}\n\n{prompt}", None)
+        prompt, prompt_markup = _counter_prompt_text(counter)
+        send_fn(organizer_id, chat_id, f"{parsed.error}\n\n{prompt}", prompt_markup)
         return
 
     updated_counter = dict(counter)
@@ -353,12 +359,17 @@ def handle_counter_text(
 
     old_check_id = updated_counter.get("check_message_id")
     text_out, markup = _counter_prompt_text(updated_counter)
-    if markup is not None and isinstance(old_check_id, int):
+    is_check = (
+        updated_counter.get("amount") is not None
+        and isinstance(updated_counter.get("includes"), str)
+        and bool(updated_counter["includes"].strip())
+    )
+    if is_check and isinstance(old_check_id, int):
         _safe_remove_buttons(chat_id, old_check_id)
         updated_counter["check_message_id"] = None
 
     sent_id = send_fn(organizer_id, chat_id, text_out, markup)
-    if markup is not None and sent_id is not None:
+    if is_check and sent_id is not None:
         updated_counter["check_message_id"] = sent_id
 
     store.update_conversation(organizer_id, step="counter", data_updates={"counter": updated_counter})
@@ -394,7 +405,7 @@ def handle_counter_edit(
         "offer_message_id": orig_msg_id,
     }
     store.update_conversation(organizer_id, step="counter", data_updates={"counter": new_counter})
-    send_fn(organizer_id, chat_id, messages.COUNTER_ASK, None)
+    send_fn(organizer_id, chat_id, messages.COUNTER_ASK, buttons.keep_offer_keyboard(offer_id))
 
 
 def handle_counter_confirm(
@@ -429,7 +440,7 @@ def handle_counter_confirm(
             "offer_message_id": store.get_offer_bot_tg_message_id(offer_id),
         }
         store.update_conversation(organizer_id, step="counter", data_updates={"counter": new_counter})
-        send_fn(organizer_id, chat_id, messages.COUNTER_ASK, None)
+        send_fn(organizer_id, chat_id, messages.COUNTER_ASK, buttons.keep_offer_keyboard(offer_id))
         return
 
     newest_check_id = counter.get("check_message_id")
@@ -448,5 +459,8 @@ def handle_counter_confirm(
     _safe_remove_buttons(chat_id, message_id)
     _safe_remove_buttons(chat_id, counter.get("offer_message_id") or store.get_offer_bot_tg_message_id(offer_id))
     store.update_conversation(organizer_id, step="menu", remove_keys=("counter",))
-    send_fn(organizer_id, chat_id, messages.COUNTER_SENT, None)
-    _show_open_draft_menu_if_any(organizer_id, chat_id, send_fn)
+    if store.get_open_draft(organizer_id):
+        send_fn(organizer_id, chat_id, messages.COUNTER_SENT, None)
+        _show_open_draft_menu_if_any(organizer_id, chat_id, send_fn)
+    else:
+        send_fn(organizer_id, chat_id, messages.COUNTER_SENT, buttons.back_to_menu_keyboard())

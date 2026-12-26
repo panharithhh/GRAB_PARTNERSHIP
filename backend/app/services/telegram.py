@@ -162,6 +162,21 @@ def answer_callback(callback_query_id: str, text: str | None = None) -> None:
     _api_call("answerCallbackQuery", payload)
 
 
+def set_menu_button() -> None:
+    """Show the /menu command button in private chats only (never in the staff group)."""
+    _api_call(
+        "setMyCommands",
+        {
+            "commands": [{"command": "menu", "description": "Open the menu"}],
+            "scope": {"type": "all_private_chats"},
+        },
+    )
+    _api_call(
+        "setChatMenuButton",
+        {"menu_button": {"type": "commands"}},
+    )
+
+
 def download_file(file_id: str) -> bytes:
     """Check file size with getFile, then download up to 20 MB."""
     info = _api_call("getFile", {"file_id": file_id})

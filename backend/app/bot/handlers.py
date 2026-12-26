@@ -166,6 +166,54 @@ def _send_pdf_prompt(organizer_id: str, chat_id: int) -> None:
     )
 
 
+def _repeat_contact_prompt(organizer: dict[str, Any], organizer_id: str, chat_id: int) -> None:
+    missing = _missing_contact_fields(organizer)
+    if len(missing) == len(CONTACT_FIELDS):
+        _send_reply(organizer_id, chat_id, messages.CONTACT, buttons.back_to_menu_keyboard())
+    else:
+        _send_reply(
+            organizer_id,
+            chat_id,
+            _format_still_missing(missing, None),
+            buttons.back_to_menu_keyboard(),
+        )
+
+
+def _repeat_or_back(
+    organizer: dict[str, Any],
+    conversation: dict[str, Any],
+    chat_id: int,
+    notice: str,
+) -> None:
+    """Send notice with no buttons if a prompt repeats right after; otherwise add Back to menu."""
+    organizer_id = organizer["id"]
+    step = conversation.get("step") or "menu"
+
+    if step == "answer":
+        _send_reply(organizer_id, chat_id, notice)
+        _send_reply(organizer_id, chat_id, messages.ANSWER_ASK, buttons.back_to_menu_keyboard())
+        return
+
+    if step == "counter":
+        _send_reply(organizer_id, chat_id, notice)
+        offer_flow.repeat_counter_prompt(organizer_id, chat_id, conversation, _send_reply_id)
+        return
+
+    if step == "contact":
+        _send_reply(organizer_id, chat_id, notice)
+        _repeat_contact_prompt(organizer, organizer_id, chat_id)
+        return
+
+    if step in draft_flow.DRAFT_STEPS:
+        open_draft = store.get_open_draft(organizer_id)
+        if open_draft:
+            _send_reply(organizer_id, chat_id, notice)
+            draft_flow.repeat_current_step(organizer_id, chat_id, open_draft, conversation, _send_reply_id)
+            return
+
+    _send_reply(organizer_id, chat_id, notice, buttons.back_to_menu_keyboard())
+
+
 def _handle_upload_prompt(
     organizer: dict[str, Any],
     conversation: dict[str, Any],
@@ -177,7 +225,7 @@ def _handle_upload_prompt(
         return
 
     if _reading_file_id(conversation):
-        _send_reply(organizer_id, chat_id, messages.STILL_READING)
+        _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
         return
     open_draft = store.get_open_draft(organizer_id)
     if open_draft:
@@ -231,23 +279,37 @@ def _handle_file(
         tg_message_id=message.get("message_id"),
     )
 
-    if conversation.get("step") == "answer":
-        if message.get("document") or any(message.get(k) for k in _NON_DOC_MEDIA_KEYS):
-            _send_reply(organizer_id, chat_id, messages.NOT_PDF)
-        _send_reply(organizer_id, chat_id, messages.ANSWER_ASK)
+    step = conversation.get("step") or "menu"
+    doc = message.get("document")
+    file_size = doc.get("file_size") if isinstance(doc, dict) else None
+    oversize = (
+        isinstance(file_size, int)
+        and not isinstance(file_size, bool)
+        and file_size > telegram.MAX_FILE_BYTES
+    )
+
+    if step == "answer":
+        _repeat_or_back(organizer, conversation, chat_id, messages.TOO_BIG if oversize else messages.NOT_PDF)
         return
 
-    if conversation.get("step") == "counter":
-        offer_flow.repeat_counter_prompt(organizer_id, chat_id, conversation, _send_reply_id)
+    if step == "counter":
+        _repeat_or_back(organizer, conversation, chat_id, messages.TOO_BIG if oversize else messages.NOT_PDF)
         return
 
     if _reading_file_id(conversation):
-        _send_reply(organizer_id, chat_id, messages.STILL_READING)
+        _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
+        return
+
+    if step == "contact":
+        _repeat_or_back(organizer, conversation, chat_id, messages.TOO_BIG if oversize else messages.NOT_PDF)
         return
 
     open_draft = store.get_open_draft(organizer_id)
     if open_draft:
         # TODO FS3 1.3b: ask whether to replace the open draft.
+        if step in ("draft_missing", "draft_edit"):
+            _repeat_or_back(organizer, conversation, chat_id, messages.TOO_BIG if oversize else messages.NOT_PDF)
+            return
         draft_flow.repeat_current_step(organizer_id, chat_id, open_draft, conversation, _send_reply_id)
         return
 
@@ -261,9 +323,8 @@ def _handle_file(
         )
         return
 
-    doc = message.get("document")
     if not isinstance(doc, dict):
-        _send_reply(organizer_id, chat_id, messages.NOT_PDF)
+        _send_reply(organizer_id, chat_id, messages.NOT_PDF, buttons.back_to_menu_keyboard())
         return
 
     mime_type = doc.get("mime_type")
@@ -271,12 +332,11 @@ def _handle_file(
     raw_name = doc.get("file_name")
     file_name = raw_name if isinstance(raw_name, str) and raw_name.strip() else "proposal.pdf"
     if mime_lower != "application/pdf" and not file_name.lower().endswith(".pdf"):
-        _send_reply(organizer_id, chat_id, messages.NOT_PDF)
+        _send_reply(organizer_id, chat_id, messages.NOT_PDF, buttons.back_to_menu_keyboard())
         return
 
-    file_size = doc.get("file_size")
-    if isinstance(file_size, int) and not isinstance(file_size, bool) and file_size > telegram.MAX_FILE_BYTES:
-        _send_reply(organizer_id, chat_id, messages.TOO_BIG)
+    if oversize:
+        _send_reply(organizer_id, chat_id, messages.TOO_BIG, buttons.back_to_menu_keyboard())
         return
 
     limit_result = limits.check_upload_limit(organizer_id)
@@ -299,33 +359,33 @@ def _handle_file(
 
     tg_file_id = doc.get("file_id")
     if not isinstance(tg_file_id, str) or not tg_file_id:
-        _send_reply(organizer_id, chat_id, messages.CANT_READ)
+        _send_reply(organizer_id, chat_id, messages.CANT_READ, buttons.back_to_menu_keyboard())
         return
 
     try:
         data = telegram.download_file(tg_file_id)
     except FileTooLargeError:
-        _send_reply(organizer_id, chat_id, messages.TOO_BIG)
+        _send_reply(organizer_id, chat_id, messages.TOO_BIG, buttons.back_to_menu_keyboard())
         return
     except TelegramError:
-        _send_reply(organizer_id, chat_id, messages.CANT_READ)
+        _send_reply(organizer_id, chat_id, messages.CANT_READ, buttons.back_to_menu_keyboard())
         return
 
     if not data or not data.startswith(b"%PDF-"):
-        _send_reply(organizer_id, chat_id, messages.NOT_PDF)
+        _send_reply(organizer_id, chat_id, messages.NOT_PDF, buttons.back_to_menu_keyboard())
         return
 
     file_id = str(uuid4())
     # Conditional update before saving so two PDFs arriving together never both pass.
     if not store.try_set_reading_state(organizer_id, file_id):
-        _send_reply(organizer_id, chat_id, messages.STILL_READING)
+        _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
         return
 
     try:
         r2_key = storage.save_pdf(organizer_id, file_id, data)
     except (StorageError, Exception):
         store.claim_reading_file(organizer_id, file_id)
-        _send_reply(organizer_id, chat_id, messages.CANT_READ)
+        _send_reply(organizer_id, chat_id, messages.CANT_READ, buttons.back_to_menu_keyboard())
         return
 
     try:
@@ -339,7 +399,7 @@ def _handle_file(
         )
     except Exception:
         store.claim_reading_file(organizer_id, file_id)
-        _send_reply(organizer_id, chat_id, messages.CANT_READ)
+        _send_reply(organizer_id, chat_id, messages.CANT_READ, buttons.back_to_menu_keyboard())
         return
 
     try:
@@ -347,7 +407,7 @@ def _handle_file(
     except Exception:
         store.mark_proposal_file_failed(file_id)
         store.claim_reading_file(organizer_id, file_id)
-        _send_reply(organizer_id, chat_id, messages.CANT_READ)
+        _send_reply(organizer_id, chat_id, messages.CANT_READ, buttons.back_to_menu_keyboard())
         return
 
     # Job is queued; do not undo anything if sending READING fails.
@@ -376,9 +436,7 @@ def _handle_message(message: dict[str, Any]) -> None:
             body="[voice]",
             tg_message_id=message.get("message_id"),
         )
-        _send_reply(organizer_id, chat_id, messages.NO_VOICE)
-        if step == "answer":
-            _send_reply(organizer_id, chat_id, messages.ANSWER_ASK)
+        _repeat_or_back(organizer, conversation, chat_id, messages.NO_VOICE)
         return
 
     if _is_file_message(message):
@@ -395,17 +453,12 @@ def _handle_message(message: dict[str, Any]) -> None:
             tg_message_id=message.get("message_id"),
         )
         if _reading_file_id(conversation) and step == "reading":
-            _send_reply(organizer_id, chat_id, messages.STILL_READING)
+            _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
             return
         _send_menu(organizer_id, chat_id, messages.MENU)
         return
 
-    # During answer step, /start and /menu still work; regular text goes straight to
-    # supabase.answer_info so we must not save a duplicate row in messages.
     command = _command_from(text)
-    if step == "answer" and command not in ("/start", "/menu"):
-        answer_flow.handle_answer_text(organizer_id, chat_id, text, conversation, _send_reply_id)
-        return
 
     # During quiet time at the menu, forward straight to staff without language check or reply.
     if step == "menu" and _is_quiet_now(conversation) and command not in ("/start", "/menu"):
@@ -425,6 +478,15 @@ def _handle_message(message: dict[str, Any]) -> None:
                 logger.warning("Failed to send quiet-time GROUP_QUESTION alert")
         return
 
+    # During answer step, /start, /menu and Khmer are handled before calling answer_info so we
+    # never save a duplicate row or send Khmer as an answer.
+    if step == "answer" and command not in ("/start", "/menu"):
+        if parse_answers.has_khmer(text):
+            _repeat_or_back(organizer, conversation, chat_id, messages.ENGLISH_ONLY)
+            return
+        answer_flow.handle_answer_text(organizer_id, chat_id, text, conversation, _send_reply_id)
+        return
+
     saved_msg = store.save_message(
         organizer_id=organizer_id,
         sender="organizer",
@@ -441,15 +503,19 @@ def _handle_message(message: dict[str, Any]) -> None:
         return
 
     if parse_answers.has_khmer(text):
-        _send_reply(organizer_id, chat_id, messages.ENGLISH_ONLY)
+        _repeat_or_back(organizer, conversation, chat_id, messages.ENGLISH_ONLY)
         return
 
     if _reading_file_id(conversation) and step == "reading":
-        _send_reply(organizer_id, chat_id, messages.STILL_READING)
+        _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
         return
 
     if parse_answers.is_greeting(text):
         _send_menu(organizer_id, chat_id, messages.HELLO)
+        return
+
+    if step in ("menu", "send_pdf") and parse_answers.is_menu_word(text):
+        _open_menu_saving_draft(organizer_id, chat_id, conversation)
         return
 
     if step == "menu" and faq_flow.is_ack_only(text):
