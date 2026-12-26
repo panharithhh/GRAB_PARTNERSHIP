@@ -136,6 +136,13 @@ class ContactParseResult:
 
 
 @dataclass
+class CounterParseResult:
+    amount: int | None = None
+    includes: str | None = None
+    error: str | None = None
+
+
+@dataclass
 class DraftParseResult:
     field_updates: dict[str, Any] = field(default_factory=dict)
     package_prices: dict[int, float | int] = field(default_factory=dict)
@@ -953,5 +960,155 @@ def parse_draft_answers(
                 today=ref_today,
                 allow_plain_support_note=False,
             )
+
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Offer counter parsing (Task 2.1)
+# ---------------------------------------------------------------------------
+
+
+def _parse_whole_usd_amount(raw: str) -> int | None:
+    """Parse a whole-dollar USD amount (0 allowed). Returns None if invalid or fractional."""
+    s = raw.strip()
+    if not s or _BAD_CURRENCY_RE.search(s):
+        return None
+    if re.match(r"^(?:no\s+(?:money|cash|budget|usd|funding|financial\s+support)(?:\s+needed)?|without\s+money|in[\s\-]kind(?:\s+only)?)$", s, re.IGNORECASE):
+        return 0
+    tokens = _MONEY_TOKEN_RE.findall(s)
+    if len(tokens) != 1:
+        return None
+    amount = _parse_single_usd_token(tokens[0])
+    if amount is None or amount < 0:
+        return None
+    if not float(amount).is_integer():
+        return None
+    leftover = _MONEY_TOKEN_RE.sub("", s, count=1)
+    leftover = re.sub(r"(?:\$|\b(?:usd|us\s+dollars?|dollars?)\b|[\s,.\-:])+", "", leftover, flags=re.IGNORECASE)
+    if leftover:
+        return None
+    return int(round(amount))
+
+
+def parse_counter(
+    text: str,
+    *,
+    need_amount: bool,
+    need_includes: bool,
+) -> CounterParseResult:
+    """Parse an organizer's counter-offer reply without guessing."""
+    result = CounterParseResult()
+    s = text.strip()
+    if not s:
+        return result
+
+    # Only includes is still needed: keep the whole trimmed message.
+    if need_includes and not need_amount:
+        cleaned = _clean_support_note(s) or s
+        if len(cleaned) > MAX_SHORT_TEXT_LEN:
+            result.error = messages.SHORT_ANSWER
+            return result
+        result.includes = cleaned
+        return result
+
+    # Only amount is still needed: whole USD dollars only (0 allowed).
+    if need_amount and not need_includes:
+        if _BAD_CURRENCY_RE.search(s):
+            result.error = messages.WRONG_AMOUNT
+            return result
+        amt = _parse_whole_usd_amount(s)
+        if amt is None:
+            result.error = messages.WRONG_AMOUNT
+            return result
+        result.amount = amt
+        return result
+
+    # Both amount and includes are needed.
+    if _BAD_CURRENCY_RE.search(s):
+        result.error = messages.WRONG_AMOUNT
+        return result
+
+    no_money = _NO_MONEY_LEAD_RE.match(s)
+    if no_money:
+        result.amount = 0
+        tail = _clean_support_note(no_money.group(1) or "")
+        if tail:
+            result.includes = tail
+        return result
+
+    # Split multi-line/semicolon or single-line comma outside numbers like 5,000.
+    if "\n" in s or ";" in s:
+        parts = [p.strip() for p in re.split(r"[\r\n;]+", s) if p.strip()]
+    else:
+        parts = [p.strip() for p in _COMMA_OUTSIDE_NUM_RE.split(s) if p.strip()]
+
+    if len(parts) == 1:
+        part = parts[0]
+        zero_note = _ZERO_WITH_NOTE_RE.match(part)
+        if zero_note:
+            result.amount = 0
+            tail = _clean_support_note(zero_note.group(1))
+            if tail:
+                result.includes = tail
+            return result
+
+        tokens = _MONEY_TOKEN_RE.findall(part)
+        if len(tokens) >= 2:
+            result.error = messages.WRONG_AMOUNT
+            return result
+        if len(tokens) == 1:
+            amt = _parse_single_usd_token(tokens[0])
+            if amt is None or amt < 0 or not float(amt).is_integer():
+                result.error = messages.WRONG_AMOUNT
+                return result
+            result.amount = int(round(amt))
+            remainder = _MONEY_TOKEN_RE.sub("", part, count=1)
+            remainder = re.sub(r"^\s*(?:usd|us\s+dollars?|dollars?)\b", "", remainder, flags=re.IGNORECASE)
+            note = _clean_support_note(remainder)
+            if note:
+                result.includes = note
+            return result
+        result.includes = _clean_support_note(part) or part
+        return result
+
+    amount_parts: list[str] = []
+    text_parts: list[str] = []
+    for part in parts:
+        nm = _NO_MONEY_LEAD_RE.match(part)
+        if nm:
+            amount_parts.append(part)
+            tail = _clean_support_note(nm.group(1) or "")
+            if tail:
+                text_parts.append(tail)
+            continue
+        tokens = _MONEY_TOKEN_RE.findall(part)
+        if len(tokens) == 1 and _parse_whole_usd_amount(part) is not None:
+            amount_parts.append(part)
+        elif len(tokens) >= 1 and (
+            _HAS_USD_CUE_RE.search(part) or _BARE_NUMBER_RE.match(part)
+        ):
+            # Likely a malformed amount (e.g. cents or range).
+            result.error = messages.WRONG_AMOUNT
+            return result
+        else:
+            text_parts.append(part)
+
+    if len(amount_parts) > 1:
+        result.error = messages.WRONG_AMOUNT
+        return result
+
+    if len(amount_parts) == 1:
+        amt = _parse_whole_usd_amount(amount_parts[0])
+        if amt is None:
+            result.error = messages.WRONG_AMOUNT
+            return result
+        result.amount = amt
+
+    if text_parts:
+        joined = ", ".join(p.strip() for p in text_parts if p.strip())
+        cleaned = _clean_support_note(joined) or joined
+        if cleaned:
+            result.includes = cleaned
 
     return result

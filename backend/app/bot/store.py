@@ -139,13 +139,14 @@ def try_set_reading_state(organizer_id: str, file_id: str) -> bool:
 def claim_reading_file(organizer_id: str, file_id: str) -> bool:
     """Atomically clear reading_file_id only if it still equals file_id.
 
-    Changes step back to 'menu' only if the conversation is still in 'reading'.
+    Also clears any active counter state, and resets step to 'menu' only if it was
+    'reading' or 'counter'.
     """
     conv = get_or_create_conversation(organizer_id)
     data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
     if data.get("reading_file_id") != file_id:
         return False
-    new_data = {k: v for k, v in data.items() if k != "reading_file_id"}
+    new_data = {k: v for k, v in data.items() if k not in ("reading_file_id", "counter")}
     rows = (
         db()
         .table("conversations")
@@ -158,6 +159,7 @@ def claim_reading_file(organizer_id: str, file_id: str) -> bool:
     if not rows:
         return False
     db().table("conversations").update({"step": "menu"}).eq("organizer_id", organizer_id).eq("step", "reading").execute()
+    db().table("conversations").update({"step": "menu"}).eq("organizer_id", organizer_id).eq("step", "counter").execute()
     return True
 
 
@@ -351,6 +353,84 @@ def has_request_bot_message(request_id: str, body: str) -> bool:
     return bool(rows)
 
 
+def get_offer_by_id(offer_id: str) -> dict[str, Any] | None:
+    """Fetch one row from offers by UUID."""
+    rows = (
+        db()
+        .table("offers")
+        .select("id,request_id,amount,includes,status,ends_at,delivered_at")
+        .eq("id", offer_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def has_offer_bot_message(offer_id: str) -> bool:
+    """True if an offer message from the bot was already saved for this offer."""
+    rows = (
+        db()
+        .table("messages")
+        .select("id")
+        .eq("offer_id", offer_id)
+        .eq("sender", "bot")
+        .limit(1)
+        .execute()
+        .data
+    )
+    return bool(rows)
+
+
+def get_offer_bot_tg_message_id(offer_id: str) -> int | None:
+    """Return the Telegram message id of the bot's offer message, if sent."""
+    rows = (
+        db()
+        .table("messages")
+        .select("tg_message_id")
+        .eq("offer_id", offer_id)
+        .eq("sender", "bot")
+        .limit(1)
+        .execute()
+        .data
+    )
+    if not rows:
+        return None
+    val = rows[0].get("tg_message_id")
+    return val if isinstance(val, int) else None
+
+
+def has_budget_problem_message(request_id: str, offer_id: str) -> bool:
+    """True if a budget_problem note was already saved for this offer."""
+    rows = (
+        db()
+        .table("messages")
+        .select("id")
+        .eq("request_id", request_id)
+        .eq("offer_id", offer_id)
+        .eq("kind", "budget_problem")
+        .limit(1)
+        .execute()
+        .data
+    )
+    return bool(rows)
+
+
+def save_budget_problem_message(organizer_id: str, request_id: str, offer_id: str) -> None:
+    """Save one staff alert message when accepting an offer fails with over_budget."""
+    row = {
+        "organizer_id": organizer_id,
+        "request_id": request_id,
+        "offer_id": offer_id,
+        "sender": "organizer",
+        "kind": "budget_problem",
+        "body": "Tried to accept, but the budget is full",
+        "needs_reply": True,
+        "delivery": "sent",
+    }
+    db().table("messages").insert(row).execute()
+
+
 def max_proposals_per_day() -> int:
     """Read settings.max_proposals_per_day from the database."""
     rows = db().table("settings").select("max_proposals_per_day").eq("id", 1).limit(1).execute().data
@@ -366,6 +446,7 @@ def save_message(
     delivery: str = "sent",
     tg_message_id: int | None = None,
     request_id: str | None = None,
+    offer_id: str | None = None,
 ) -> dict[str, Any]:
     """Insert a row in messages and return it."""
     row: dict[str, Any] = {
@@ -379,6 +460,8 @@ def save_message(
         row["tg_message_id"] = tg_message_id
     if request_id is not None:
         row["request_id"] = request_id
+    if offer_id is not None:
+        row["offer_id"] = offer_id
     return db().table("messages").insert(row).execute().data[0]
 
 

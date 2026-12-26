@@ -124,6 +124,19 @@ def test_an_old_unsent_bot_reply_is_sent(db, monkeypatch):
     assert jobs.run() == 1 and sent == ["Hello"]
 
 
+def test_bot_offer_retry_keeps_three_buttons(db, monkeypatch):
+    sent, delivered = [], []
+    monkeypatch.setattr(telegram, "send_buttons", lambda chat, text, markup: sent.append((chat, text, markup)) or 77)
+    monkeypatch.setattr(supabase, "offer_delivered", delivered.append)
+    message_db(db, sender="bot", offer_id="of-123", body="Good news!")
+    assert jobs.run() == 1
+    assert len(sent) == 1
+    assert sent[0][0] == 5 and sent[0][1] == "Good news!"
+    labels = [b["text"] for row in sent[0][2] for b in row]
+    assert labels == ["✅ Accept", "💬 Counter", "❌ Decline"]
+    assert delivered == ["of-123"]
+
+
 def test_offer_date_is_saved_on_the_second_try(db, monkeypatch):
     sent, saved = [], []
 

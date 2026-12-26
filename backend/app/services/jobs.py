@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from app.ai import read_proposal
-from app.bot import group_alert, tell_event
+from app.bot import buttons, group_alert, tell_event
 from app.models.proposal import ProposalRead
 from app.services import scoring, supabase, telegram
 
@@ -58,7 +58,11 @@ def send_message(data: dict) -> None:
             when = datetime.fromisoformat(message["created_at"]) + BOT_SENDS_FIRST
             if when > datetime.now(timezone.utc):
                 raise NotYet(when)
-        tg_id = telegram.send_message(supabase.chat_id_of(message["organizer_id"]), message["body"])
+        chat_id = supabase.chat_id_of(message["organizer_id"])
+        if message["sender"] == "bot" and message["offer_id"]:
+            tg_id = telegram.send_buttons(chat_id, message["body"], buttons.offer_keyboard(message["offer_id"]))
+        else:
+            tg_id = telegram.send_message(chat_id, message["body"])
         supabase.set_delivery(message["id"], "sent", tg_id)
     elif message["delivery"] != "sent":
         return
