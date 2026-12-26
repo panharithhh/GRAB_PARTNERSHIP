@@ -320,6 +320,11 @@ def env(monkeypatch):
     monkeypatch.setattr(parse_answers, "today_cambodia", lambda: FIXED_TODAY)
     monkeypatch.setattr(store, "db", lambda: fake_db)
     monkeypatch.setattr(supabase, "db", lambda: fake_db)
+    monkeypatch.setattr(
+        supabase,
+        "files_today",
+        lambda _org_id: {"wrong": 0, "proposals": 0},
+    )
     monkeypatch.setattr(telegram, "send_message", fake_tg.send_message)
     monkeypatch.setattr(telegram, "send_buttons", fake_tg.send_buttons)
     monkeypatch.setattr(telegram, "answer_callback", fake_tg.answer_callback)
@@ -591,6 +596,7 @@ def test_packages_missing_price_summary_and_edit_flow(env):
         "People",
         "Gold price",
         "Silver price",
+        buttons.LABEL_BACK,
     ]
 
     # Edit Gold price.
@@ -712,9 +718,11 @@ def test_menu_saves_draft_continue_resumes_and_new_pdf_repeats_step(env):
     handlers.handle(_btn_update(101, buttons.MENU_SEND, msg_id=tg.sent[-1]["tg_id"], cb_id="send-while-open"))
     assert messages.ASK_VENUE in tg.sent[-1]["text"]
 
-    # Sending a new PDF while draft is open does NOT download; repeats current step.
+    # Sending a new single PDF while draft is open does NOT download; asks ANOTHER_PROPOSAL.
     handlers.handle(_doc_update(101, msg_id=3))
     assert tg.downloads == []
+    assert tg.sent[-1]["text"] == messages.ANOTHER_PROPOSAL
+    handlers.handle(_btn_update(101, buttons.QUEUE_CANCEL, msg_id=tg.sent[-1]["tg_id"], cb_id="cancel-1"))
     assert messages.ASK_VENUE in tg.sent[-1]["text"]
 
     # Go to /menu again, tap Continue -> goes back to missing details; answer -> goes to summary;

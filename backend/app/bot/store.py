@@ -117,13 +117,22 @@ def update_conversation(
     return rows[0] if rows else {**conv, **payload}
 
 
-def try_set_reading_state(organizer_id: str, file_id: str) -> bool:
-    """Atomically set reading_file_id only if none is currently set."""
+def try_set_reading_state(
+    organizer_id: str,
+    file_id: str,
+    *,
+    media_group_id: str | None = None,
+) -> bool:
+    """Atomically set reading_file_id (and optional media_group_id) only if none is set."""
     conv = get_or_create_conversation(organizer_id)
     data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
     if data.get("reading_file_id"):
         return False
     new_data = {**data, "reading_file_id": file_id}
+    if media_group_id:
+        new_data["reading_media_group_id"] = media_group_id
+    else:
+        new_data.pop("reading_media_group_id", None)
     rows = (
         db()
         .table("conversations")
@@ -136,17 +145,47 @@ def try_set_reading_state(organizer_id: str, file_id: str) -> bool:
     return bool(rows)
 
 
+def try_mark_one_by_one_sent(organizer_id: str, media_group_id: str) -> bool:
+    """Return True only the first time ONE_BY_ONE is marked for this media group."""
+    conv = get_or_create_conversation(organizer_id)
+    data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
+    if data.get("one_by_one_sent_group") == media_group_id:
+        return False
+    new_data = {**data, "one_by_one_sent_group": media_group_id}
+    rows = (
+        db()
+        .table("conversations")
+        .update({"data": new_data})
+        .eq("organizer_id", organizer_id)
+        .execute()
+        .data
+    )
+    return bool(rows)
+
+
+def try_mark_contact_group_sent(organizer_id: str, media_group_id: str) -> bool:
+    """Return True only the first time CONTACT is sent for this media group."""
+    conv = get_or_create_conversation(organizer_id)
+    data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
+    if data.get("contact_sent_group") == media_group_id:
+        return False
+    new_data = {**data, "contact_sent_group": media_group_id}
+    db().table("conversations").update({"step": "contact", "data": new_data}).eq("organizer_id", organizer_id).execute()
+    return True
+
+
 def claim_reading_file(organizer_id: str, file_id: str) -> bool:
     """Atomically clear reading_file_id only if it still equals file_id.
 
-    Also clears any active counter or answer state, and resets step to 'menu' only if
+    Also clears media group, counter, and answer state, and resets step to 'menu' only if
     it was 'reading', 'counter', or 'answer'.
     """
     conv = get_or_create_conversation(organizer_id)
     data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
     if data.get("reading_file_id") != file_id:
         return False
-    new_data = {k: v for k, v in data.items() if k not in ("reading_file_id", "counter", "answer")}
+    remove = ("reading_file_id", "reading_media_group_id", "one_by_one_sent_group", "counter", "answer")
+    new_data = {k: v for k, v in data.items() if k not in remove}
     rows = (
         db()
         .table("conversations")
@@ -212,6 +251,68 @@ def queue_read_proposal_job(file_id: str) -> dict[str, Any]:
         "input": {"file_id": file_id},
     }
     return db().table("processing_jobs").insert(row).execute().data[0]
+
+
+def try_queue_read_proposal_job(file_id: str) -> bool:
+    """Insert the read_proposal job only if its unique_key does not already exist."""
+    row = {
+        "kind": "read_proposal",
+        "unique_key": f"read_proposal:{file_id}",
+        "input": {"file_id": file_id},
+    }
+    rows = (
+        db()
+        .table("processing_jobs")
+        .upsert(row, on_conflict="unique_key", ignore_duplicates=True)
+        .execute()
+        .data
+    )
+    return bool(rows)
+
+
+def list_queued_files(organizer_id: str) -> list[dict[str, Any]]:
+    """Return waiting proposal_files with no read_proposal job, excluding reading_file_id (oldest first)."""
+    conv = get_or_create_conversation(organizer_id)
+    data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
+    reading_id = data.get("reading_file_id")
+
+    waiting = (
+        db()
+        .table("proposal_files")
+        .select("id,organizer_id,file_name,created_at")
+        .eq("organizer_id", organizer_id)
+        .eq("state", "waiting")
+        .order("created_at")
+        .order("id")
+        .execute()
+        .data
+    )
+    candidates = [row for row in waiting if row.get("id") != reading_id]
+    if not candidates:
+        return []
+
+    keys = [f"read_proposal:{row['id']}" for row in candidates]
+    jobs = (
+        db()
+        .table("processing_jobs")
+        .select("unique_key")
+        .eq("kind", "read_proposal")
+        .in_("unique_key", keys)
+        .execute()
+        .data
+    )
+    started_keys = {str(j.get("unique_key")) for j in jobs}
+    return [row for row in candidates if f"read_proposal:{row['id']}" not in started_keys]
+
+
+def drop_draft(draft_id: str) -> None:
+    """Close an open draft before starting a replacement read."""
+    db().table("drafts").update({"status": "dropped"}).eq("id", draft_id).execute()
+
+
+def reopen_draft(draft_id: str) -> None:
+    """Restore a dropped draft if queuing its replacement job failed."""
+    db().table("drafts").update({"status": "open"}).eq("id", draft_id).execute()
 
 
 def get_draft_by_file(file_id: str) -> dict[str, Any] | None:

@@ -413,7 +413,7 @@ def test_ask_grab_button_ownership_which_event_double_tap_and_alert_failure(env,
     # Owner taps Ask Grab with 2 open/approved requests -> WHICH_EVENT + "Something else".
     handlers.handle(_btn(111, ask_cb, msg_id=12, cb_id="cb-own"))
     assert tg.sent[-1]["text"] == messages.WHICH_EVENT
-    assert _labels(tg.sent[-1]["buttons"]) == ["Food Fair", "Night Run", buttons.LABEL_SOMETHING_ELSE]
+    assert _labels(tg.sent[-1]["buttons"]) == ["Food Fair", "Night Run", buttons.LABEL_SOMETHING_ELSE, buttons.LABEL_BACK_TO_MENU]
 
     # Pick Food Fair while group alert fails -> question is STILL saved once, TEAM_WILL_REPLY sent.
     tg.fail_group = True

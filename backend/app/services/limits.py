@@ -43,3 +43,10 @@ def wrong_files_limit_reached(organizer_id: str) -> bool:
     _, max_wrong = get_limit_settings()
     counts = supabase.files_today(organizer_id)
     return int(counts.get("wrong", 0)) >= max_wrong
+
+
+def proposal_over_daily_limit(organizer_id: str) -> tuple[bool, int]:
+    """Post-insert check: (is_over_limit, max_proposals_per_day)."""
+    max_proposals, _ = get_limit_settings()
+    counts = supabase.files_today(organizer_id)
+    return int(counts.get("proposals", 0)) > max_proposals, max_proposals

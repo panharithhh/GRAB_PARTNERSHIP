@@ -456,7 +456,7 @@ def test_concurrent_pdf_loses_conditional_claim_and_is_not_saved(env, monkeypatc
     db, tg, st, _ = env
     _make_ready_organizer(db)
 
-    monkeypatch.setattr(store, "try_set_reading_state", lambda organizer_id, file_id: False)
+    monkeypatch.setattr(store, "try_set_reading_state", lambda organizer_id, file_id, media_group_id=None: False)
     handlers.handle(_doc_update(101, file_id="tg-race"))
 
     assert tg.sent[-1]["text"] == messages.STILL_READING

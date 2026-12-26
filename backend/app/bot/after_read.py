@@ -2,7 +2,7 @@
 import logging
 from typing import Any
 
-from app.bot import buttons, draft_flow, handlers, messages, store
+from app.bot import buttons, draft_flow, handlers, messages, queue_flow, store
 from app.services import limits
 
 logger = logging.getLogger(__name__)
@@ -23,6 +23,14 @@ def _send_waiting_id(
     )
 
 
+def _upload_or_next_keyboard(organizer_id: str) -> list[list[dict[str, str]]]:
+    next_prompt = queue_flow.next_queue_prompt(organizer_id)
+    if next_prompt is not None:
+        next_file, count = next_prompt
+        return buttons.next_file_keyboard(str(next_file.get("file_name") or "proposal.pdf"), count)
+    return buttons.upload_another_keyboard()
+
+
 def _on_proposal_ready(organizer_id: str, chat_id: int, file_row: dict[str, Any]) -> None:
     file_id = file_row["id"]
     draft = store.get_draft_by_file(file_id)
@@ -33,7 +41,7 @@ def _on_proposal_ready(organizer_id: str, chat_id: int, file_row: dict[str, Any]
             organizer_id,
             chat_id,
             messages.CANT_READ,
-            buttons.upload_another_keyboard(),
+            _upload_or_next_keyboard(organizer_id),
             keep_waiting_on_error=True,
         )
         return
@@ -71,7 +79,7 @@ def after_read(file_id: str) -> None:
             organizer_id,
             chat_id,
             messages.CANT_READ,
-            buttons.upload_another_keyboard(),
+            _upload_or_next_keyboard(organizer_id),
             keep_waiting_on_error=True,
         )
         return
@@ -101,7 +109,7 @@ def after_read(file_id: str) -> None:
                 organizer_id,
                 chat_id,
                 text,
-                buttons.upload_another_keyboard(),
+                _upload_or_next_keyboard(organizer_id),
                 keep_waiting_on_error=True,
             )
         return

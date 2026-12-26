@@ -319,6 +319,8 @@ Every decision also adds a row to `request_events` and a `tell_event` job. The j
 
 The AI read says `type` and `date`. The draft says `event_type` and `event_date`, the same as the `requests` table.
 
+A `proposal_files` row that is `waiting` and has no `read_proposal` job is waiting in line.
+
 ## Test it
 ```bash
 cd db/tests && npm ci && npm test

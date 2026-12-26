@@ -60,6 +60,15 @@ class FakeQuery:
         self._filters.append((column, "eq", value))
         return self
 
+    def in_(self, column: str, values) -> "FakeQuery":
+        validate_column(self.table, column)
+        self._filters.append((column, "in", set(values)))
+        return self
+
+    def order(self, column: str, desc: bool = False) -> "FakeQuery":
+        validate_column(self.table, column)
+        return self
+
     def filter(self, column: str, operator: str, value: object) -> "FakeQuery":
         validate_column(self.table, column)
         self._filters.append((column, operator, value))
@@ -73,6 +82,8 @@ class FakeQuery:
         for col, op, expected in self._filters:
             actual = _json_path_get(row, col)
             if op == "eq" and actual != expected:
+                return False
+            if op == "in" and actual not in expected:
                 return False
             if op == "is" and expected == "null" and actual is not None:
                 return False

@@ -8,7 +8,7 @@ import logging
 from typing import Any
 from uuid import uuid4
 
-from app.bot import answer_flow, buttons, draft_flow, faq_flow, group_alert, messages, offer_flow, parse_answers, store
+from app.bot import answer_flow, buttons, draft_flow, faq_flow, group_alert, messages, offer_flow, parse_answers, queue_flow, store
 from app.services import limits, storage, telegram
 from app.services.storage import StorageError
 from app.services.telegram import FileTooLargeError, TelegramError
@@ -128,11 +128,22 @@ def _send_menu(
     store.set_step(organizer_id, "menu")
     has_proposals = store.has_proposals(organizer_id)
     open_draft = store.get_open_draft(organizer_id) if has_open_draft is None else has_open_draft
+    next_file = None
+    queued_count = 0
+    if not open_draft:
+        next_prompt = queue_flow.next_queue_prompt(organizer_id)
+        if next_prompt is not None:
+            next_file, queued_count = next_prompt
     _send_reply(
         organizer_id,
         chat_id,
         text,
-        buttons.menu_keyboard(has_proposals, has_open_draft=bool(open_draft)),
+        buttons.menu_keyboard(
+            has_proposals,
+            has_open_draft=bool(open_draft),
+            next_file=next_file,
+            queued_count=queued_count,
+        ),
     )
 
 
@@ -141,17 +152,22 @@ def _open_menu_saving_draft(
     chat_id: int,
     conversation: dict[str, Any],
 ) -> None:
+    queue_flow.clear_another_buttons(chat_id, conversation)
     open_draft = store.get_open_draft(organizer_id)
     if open_draft:
         draft_flow.clear_old_summary_buttons(chat_id, conversation)
         store.update_conversation(
             organizer_id,
             step="menu",
-            remove_keys=("summary_message_id", "counter", "answer", "ask_grab"),
+            remove_keys=("summary_message_id", "counter", "answer", "ask_grab", "pending_pdf", "another_message_id", "contact_sent_group"),
         )
         _send_menu(organizer_id, chat_id, messages.SAVED, has_open_draft=True)
         return
-    store.update_conversation(organizer_id, step="menu", remove_keys=("counter", "answer", "ask_grab"))
+    store.update_conversation(
+        organizer_id,
+        step="menu",
+        remove_keys=("counter", "answer", "ask_grab", "pending_pdf", "another_message_id", "contact_sent_group"),
+    )
     _send_menu(organizer_id, chat_id, messages.MENU, has_open_draft=False)
 
 
@@ -229,7 +245,6 @@ def _handle_upload_prompt(
         return
     open_draft = store.get_open_draft(organizer_id)
     if open_draft:
-        # TODO FS3 1.3b: ask whether to replace the open draft.
         draft_flow.repeat_current_step(organizer_id, chat_id, open_draft, conversation, _send_reply_id)
         return
     if _missing_contact_fields(organizer):
@@ -264,6 +279,79 @@ def _is_file_message(message: dict[str, Any]) -> bool:
     return isinstance(message.get("document"), dict) or any(message.get(k) for k in _NON_DOC_MEDIA_KEYS)
 
 
+def _validate_doc_and_limits(
+    organizer_id: str,
+    chat_id: int,
+    doc: Any,
+    oversize: bool,
+    *,
+    send_back_button: bool = True,
+) -> tuple[str, str, int | None] | None:
+    """Validate document type, size and daily limits. Returns (tg_file_id, file_name, file_size) or None."""
+    markup = buttons.back_to_menu_keyboard() if send_back_button else None
+    if not isinstance(doc, dict):
+        _send_reply(organizer_id, chat_id, messages.NOT_PDF, markup)
+        return None
+
+    mime_type = doc.get("mime_type")
+    mime_lower = mime_type.strip().lower() if isinstance(mime_type, str) else ""
+    raw_name = doc.get("file_name")
+    file_name = raw_name if isinstance(raw_name, str) and raw_name.strip() else "proposal.pdf"
+    if mime_lower != "application/pdf" and not file_name.lower().endswith(".pdf"):
+        _send_reply(organizer_id, chat_id, messages.NOT_PDF, markup)
+        return None
+
+    if oversize:
+        _send_reply(organizer_id, chat_id, messages.TOO_BIG, markup)
+        return None
+
+    limit_result = limits.check_upload_limit(organizer_id)
+    if not limit_result.allowed:
+        if limit_result.reason == "wrong_files":
+            _send_reply(organizer_id, chat_id, messages.WRONG_FILES_STOP, markup)
+        else:
+            _send_reply(
+                organizer_id,
+                chat_id,
+                messages.DAILY_LIMIT.format(max=limit_result.max_proposals_per_day),
+                markup,
+            )
+        return None
+
+    tg_file_id = doc.get("file_id")
+    if not isinstance(tg_file_id, str) or not tg_file_id:
+        _send_reply(organizer_id, chat_id, messages.CANT_READ, markup)
+        return None
+
+    file_size = doc.get("file_size")
+    size_int = file_size if isinstance(file_size, int) and not isinstance(file_size, bool) else None
+    return tg_file_id, file_name, size_int
+
+
+def _download_and_verify_pdf(
+    organizer_id: str,
+    chat_id: int,
+    tg_file_id: str,
+    *,
+    send_back_button: bool = True,
+) -> bytes | None:
+    """Download a Telegram file and verify it starts with %PDF-."""
+    markup = buttons.back_to_menu_keyboard() if send_back_button else None
+    try:
+        data = telegram.download_file(tg_file_id)
+    except FileTooLargeError:
+        _send_reply(organizer_id, chat_id, messages.TOO_BIG, markup)
+        return None
+    except TelegramError:
+        _send_reply(organizer_id, chat_id, messages.CANT_READ, markup)
+        return None
+
+    if not data or not data.startswith(b"%PDF-"):
+        _send_reply(organizer_id, chat_id, messages.NOT_PDF, markup)
+        return None
+    return data
+
+
 def _handle_file(
     message: dict[str, Any],
     organizer: dict[str, Any],
@@ -287,6 +375,8 @@ def _handle_file(
         and not isinstance(file_size, bool)
         and file_size > telegram.MAX_FILE_BYTES
     )
+    raw_group = message.get("media_group_id")
+    media_group_id = raw_group if isinstance(raw_group, str) and raw_group else None
 
     if step == "answer":
         _repeat_or_back(organizer, conversation, chat_id, messages.TOO_BIG if oversize else messages.NOT_PDF)
@@ -296,25 +386,18 @@ def _handle_file(
         _repeat_or_back(organizer, conversation, chat_id, messages.TOO_BIG if oversize else messages.NOT_PDF)
         return
 
-    if _reading_file_id(conversation):
-        _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
-        return
-
     if step == "contact":
+        if media_group_id and not store.try_mark_contact_group_sent(organizer_id, media_group_id):
+            return
         _repeat_or_back(organizer, conversation, chat_id, messages.TOO_BIG if oversize else messages.NOT_PDF)
         return
 
-    open_draft = store.get_open_draft(organizer_id)
-    if open_draft:
-        # TODO FS3 1.3b: ask whether to replace the open draft.
-        if step in ("draft_missing", "draft_edit"):
-            _repeat_or_back(organizer, conversation, chat_id, messages.TOO_BIG if oversize else messages.NOT_PDF)
-            return
-        draft_flow.repeat_current_step(organizer_id, chat_id, open_draft, conversation, _send_reply_id)
-        return
-
     if _missing_contact_fields(organizer):
-        store.set_step(organizer_id, "contact")
+        if media_group_id:
+            if not store.try_mark_contact_group_sent(organizer_id, media_group_id):
+                return
+        else:
+            store.set_step(organizer_id, "contact")
         _send_reply(
             organizer_id,
             chat_id,
@@ -323,62 +406,87 @@ def _handle_file(
         )
         return
 
-    if not isinstance(doc, dict):
-        _send_reply(organizer_id, chat_id, messages.NOT_PDF, buttons.back_to_menu_keyboard())
+    reading_id = _reading_file_id(conversation)
+    if reading_id:
+        conv_data = conversation.get("data") if isinstance(conversation.get("data"), dict) else {}
+        if media_group_id and conv_data.get("reading_media_group_id") == media_group_id:
+            checked = _validate_doc_and_limits(organizer_id, chat_id, doc, oversize)
+            if checked is None:
+                return
+            tg_file_id, file_name, _ = checked
+            data = _download_and_verify_pdf(organizer_id, chat_id, tg_file_id)
+            if data is None:
+                return
+            if queue_flow.enqueue_downloaded_pdf(organizer_id, chat_id, file_name, data, _send_reply_id):
+                queue_flow.maybe_send_one_by_one(
+                    organizer_id, chat_id, media_group_id, _send_reply_id, with_back_button=True
+                )
+            return
+        _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
         return
 
-    mime_type = doc.get("mime_type")
-    mime_lower = mime_type.strip().lower() if isinstance(mime_type, str) else ""
-    raw_name = doc.get("file_name")
-    file_name = raw_name if isinstance(raw_name, str) and raw_name.strip() else "proposal.pdf"
-    if mime_lower != "application/pdf" and not file_name.lower().endswith(".pdf"):
-        _send_reply(organizer_id, chat_id, messages.NOT_PDF, buttons.back_to_menu_keyboard())
+    open_draft = store.get_open_draft(organizer_id)
+    if open_draft:
+        if media_group_id:
+            checked = _validate_doc_and_limits(organizer_id, chat_id, doc, oversize)
+            if checked is None:
+                return
+            tg_file_id, file_name, _ = checked
+            data = _download_and_verify_pdf(organizer_id, chat_id, tg_file_id)
+            if data is None:
+                return
+            if queue_flow.enqueue_downloaded_pdf(organizer_id, chat_id, file_name, data, _send_reply_id):
+                if queue_flow.maybe_send_one_by_one(
+                    organizer_id, chat_id, media_group_id, _send_reply_id, with_back_button=False
+                ):
+                    draft_flow.repeat_current_step(organizer_id, chat_id, open_draft, conversation, _send_reply_id)
+            return
+
+        # Single PDF while a proposal draft is open: validate without downloading and ask.
+        checked = _validate_doc_and_limits(organizer_id, chat_id, doc, oversize, send_back_button=False)
+        if checked is None:
+            draft_flow.repeat_current_step(organizer_id, chat_id, open_draft, conversation, _send_reply_id)
+            return
+        tg_file_id, file_name, size_int = checked
+        queue_flow.clear_another_buttons(chat_id, conversation)
+        another_msg_id = _send_reply_id(
+            organizer_id,
+            chat_id,
+            messages.ANOTHER_PROPOSAL,
+            buttons.another_proposal_keyboard(),
+        )
+        pending = {
+            "tg_file_id": tg_file_id,
+            "file_name": file_name,
+            "file_size": size_int,
+        }
+        updates: dict[str, Any] = {"pending_pdf": pending}
+        if another_msg_id is not None:
+            updates["another_message_id"] = another_msg_id
+        store.update_conversation(organizer_id, data_updates=updates)
         return
 
-    if oversize:
-        _send_reply(organizer_id, chat_id, messages.TOO_BIG, buttons.back_to_menu_keyboard())
+    checked = _validate_doc_and_limits(organizer_id, chat_id, doc, oversize)
+    if checked is None:
         return
+    tg_file_id, file_name, _ = checked
 
-    limit_result = limits.check_upload_limit(organizer_id)
-    if not limit_result.allowed:
-        if limit_result.reason == "wrong_files":
-            _send_reply(
-                organizer_id,
-                chat_id,
-                messages.WRONG_FILES_STOP,
-                buttons.back_to_menu_keyboard(),
-            )
-        else:
-            _send_reply(
-                organizer_id,
-                chat_id,
-                messages.DAILY_LIMIT.format(max=limit_result.max_proposals_per_day),
-                buttons.back_to_menu_keyboard(),
-            )
-        return
-
-    tg_file_id = doc.get("file_id")
-    if not isinstance(tg_file_id, str) or not tg_file_id:
-        _send_reply(organizer_id, chat_id, messages.CANT_READ, buttons.back_to_menu_keyboard())
-        return
-
-    try:
-        data = telegram.download_file(tg_file_id)
-    except FileTooLargeError:
-        _send_reply(organizer_id, chat_id, messages.TOO_BIG, buttons.back_to_menu_keyboard())
-        return
-    except TelegramError:
-        _send_reply(organizer_id, chat_id, messages.CANT_READ, buttons.back_to_menu_keyboard())
-        return
-
-    if not data or not data.startswith(b"%PDF-"):
-        _send_reply(organizer_id, chat_id, messages.NOT_PDF, buttons.back_to_menu_keyboard())
+    data = _download_and_verify_pdf(organizer_id, chat_id, tg_file_id)
+    if data is None:
         return
 
     file_id = str(uuid4())
     # Conditional update before saving so two PDFs arriving together never both pass.
-    if not store.try_set_reading_state(organizer_id, file_id):
-        _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
+    if not store.try_set_reading_state(organizer_id, file_id, media_group_id=media_group_id):
+        fresh_conv = store.get_or_create_conversation(organizer_id)
+        fresh_data = fresh_conv.get("data") if isinstance(fresh_conv.get("data"), dict) else {}
+        if media_group_id and fresh_data.get("reading_media_group_id") == media_group_id:
+            if queue_flow.enqueue_downloaded_pdf(organizer_id, chat_id, file_name, data, _send_reply_id):
+                queue_flow.maybe_send_one_by_one(
+                    organizer_id, chat_id, media_group_id, _send_reply_id, with_back_button=True
+                )
+        else:
+            _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
         return
 
     try:
@@ -400,6 +508,18 @@ def _handle_file(
     except Exception:
         store.claim_reading_file(organizer_id, file_id)
         _send_reply(organizer_id, chat_id, messages.CANT_READ, buttons.back_to_menu_keyboard())
+        return
+
+    over_limit, max_per_day = limits.proposal_over_daily_limit(organizer_id)
+    if over_limit:
+        store.mark_proposal_file_failed(file_id)
+        store.claim_reading_file(organizer_id, file_id)
+        _send_reply(
+            organizer_id,
+            chat_id,
+            messages.FILE_TOMORROW.format(max=max_per_day, file=file_name),
+            buttons.back_to_menu_keyboard(),
+        )
         return
 
     try:
@@ -715,6 +835,41 @@ def _handle_callback(callback: dict[str, Any]) -> None:
             f"package_price:{pkg_idx}",
             msg_id_int,
             _send_reply_id,
+        )
+        return
+
+    if data == buttons.DRAFT_EDIT_BACK:
+        draft_flow.handle_edit_back(
+            organizer_id,
+            chat_id,
+            msg_id_int,
+            conversation,
+            _send_reply_id,
+        )
+        return
+
+    if data in (buttons.QUEUE_NEXT, buttons.QUEUE_REPLACE, buttons.QUEUE_CANCEL):
+        queue_flow.handle_another_choice(
+            data,
+            organizer_id,
+            chat_id,
+            msg_id_int,
+            conversation,
+            _send_reply_id,
+            draft_flow.repeat_current_step,
+            draft_flow.clear_old_summary_buttons,
+            _send_menu,
+        )
+        return
+
+    if data == buttons.QUEUE_START:
+        queue_flow.handle_next_button(
+            organizer_id,
+            chat_id,
+            conversation,
+            _send_reply_id,
+            draft_flow.repeat_current_step,
+            _send_menu,
         )
         return
 

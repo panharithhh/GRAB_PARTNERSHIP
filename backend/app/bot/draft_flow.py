@@ -7,7 +7,7 @@ import datetime
 import logging
 from typing import Any, Callable
 
-from app.bot import buttons, faq_flow, messages, parse_answers, store
+from app.bot import buttons, faq_flow, messages, parse_answers, queue_flow, store
 from app.services import supabase, telegram
 from app.services.telegram import TelegramError
 
@@ -542,6 +542,28 @@ def handle_edit_field_choice(
     )
 
 
+def handle_edit_back(
+    organizer_id: str,
+    chat_id: int,
+    message_id: int | None,
+    conversation: dict[str, Any],
+    send_fn: SendFn,
+) -> None:
+    if isinstance(message_id, int):
+        try:
+            telegram.remove_buttons(chat_id, message_id)
+        except TelegramError:
+            pass
+    open_draft = store.get_open_draft(organizer_id)
+    if not open_draft:
+        return
+    open_draft, missing, _ = sync_draft_missing(open_draft)
+    if missing:
+        show_initial_missing_or_summary(organizer_id, chat_id, open_draft, conversation, send_fn)
+        return
+    show_summary(organizer_id, chat_id, open_draft, conversation, send_fn)
+
+
 def handle_confirm_button(
     organizer_id: str,
     chat_id: int,
@@ -643,9 +665,15 @@ def handle_confirm_button(
         remove_keys=DRAFT_DATA_KEYS,
     )
     # TODO FS3 1.5: tell_event for 'submitted' must not send RECEIVED again.
+    next_prompt = queue_flow.next_queue_prompt(organizer_id)
+    if next_prompt is not None:
+        next_file, count = next_prompt
+        markup = buttons.next_file_keyboard(str(next_file.get("file_name") or "proposal.pdf"), count)
+    else:
+        markup = buttons.back_to_menu_keyboard()
     send_fn(
         organizer_id,
         chat_id,
         messages.RECEIVED.format(event=event_name),
-        buttons.back_to_menu_keyboard(),
+        markup,
     )
