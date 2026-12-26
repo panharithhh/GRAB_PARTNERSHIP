@@ -1,0 +1,22 @@
+{
+  "is_proposal": false,
+  "is_single_event": false,
+  "name": null,
+  "type": null,
+  "city": null,
+  "date": null,
+  "venue": null,
+  "people": null,
+  "support_amount": null,
+  "support_note": "",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": null,
+    "ages": [],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": []
+  }
+}
