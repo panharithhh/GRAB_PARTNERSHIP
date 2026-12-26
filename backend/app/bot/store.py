@@ -277,6 +277,80 @@ def has_proposals(organizer_id: str) -> bool:
     return bool(rows)
 
 
+def get_request_event(event_id: int) -> dict[str, Any] | None:
+    """Fetch one row from request_events by id."""
+    rows = (
+        db()
+        .table("request_events")
+        .select("id,request_id,kind,amount,package_id,note")
+        .eq("id", event_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def get_request_by_id(request_id: str) -> dict[str, Any] | None:
+    """Fetch the request fields needed for organizer notifications and staff group alerts."""
+    rows = (
+        db()
+        .table("requests")
+        .select("id,organizer_id,name,contact_name,org_name,phone,support_note,agreed_includes,end_reason")
+        .eq("id", request_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def get_request_package(package_id: int, request_id: str) -> dict[str, Any] | None:
+    """Fetch one package row belonging to the request."""
+    rows = (
+        db()
+        .table("request_packages")
+        .select("id,request_id,name,amount,includes")
+        .eq("id", package_id)
+        .eq("request_id", request_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def get_delivery_settings() -> dict[str, Any]:
+    """Read contact_days and group_alerts from settings."""
+    rows = (
+        db()
+        .table("settings")
+        .select("contact_days,group_alerts")
+        .eq("id", 1)
+        .limit(1)
+        .execute()
+        .data
+    )
+    row = rows[0]
+    return {"contact_days": int(row["contact_days"]), "group_alerts": bool(row["group_alerts"])}
+
+
+def has_request_bot_message(request_id: str, body: str) -> bool:
+    """True if a bot message with this exact body was already saved for this request."""
+    rows = (
+        db()
+        .table("messages")
+        .select("id")
+        .eq("request_id", request_id)
+        .eq("sender", "bot")
+        .eq("body", body)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return bool(rows)
+
+
 def max_proposals_per_day() -> int:
     """Read settings.max_proposals_per_day from the database."""
     rows = db().table("settings").select("max_proposals_per_day").eq("id", 1).limit(1).execute().data
@@ -291,6 +365,7 @@ def save_message(
     kind: str = "message",
     delivery: str = "sent",
     tg_message_id: int | None = None,
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     """Insert a row in messages and return it."""
     row: dict[str, Any] = {
@@ -302,6 +377,8 @@ def save_message(
     }
     if tg_message_id is not None:
         row["tg_message_id"] = tg_message_id
+    if request_id is not None:
+        row["request_id"] = request_id
     return db().table("messages").insert(row).execute().data[0]
 
 

@@ -8,6 +8,21 @@ from app.services import limits
 logger = logging.getLogger(__name__)
 
 
+def _send_waiting_id(
+    organizer_id: str,
+    chat_id: int,
+    text: str,
+    reply_markup: list[list[dict[str, str]]] | None = None,
+) -> int | None:
+    return handlers._send_reply_id(
+        organizer_id,
+        chat_id,
+        text,
+        reply_markup,
+        keep_waiting_on_error=True,
+    )
+
+
 def _on_proposal_ready(organizer_id: str, chat_id: int, file_row: dict[str, Any]) -> None:
     file_id = file_row["id"]
     draft = store.get_draft_by_file(file_id)
@@ -19,6 +34,7 @@ def _on_proposal_ready(organizer_id: str, chat_id: int, file_row: dict[str, Any]
             chat_id,
             messages.CANT_READ,
             buttons.upload_another_keyboard(),
+            keep_waiting_on_error=True,
         )
         return
 
@@ -28,7 +44,7 @@ def _on_proposal_ready(organizer_id: str, chat_id: int, file_row: dict[str, Any]
         chat_id,
         draft,
         conversation,
-        handlers._send_reply_id,
+        _send_waiting_id,
     )
 
 
@@ -56,6 +72,7 @@ def after_read(file_id: str) -> None:
             chat_id,
             messages.CANT_READ,
             buttons.upload_another_keyboard(),
+            keep_waiting_on_error=True,
         )
         return
 
@@ -71,12 +88,13 @@ def after_read(file_id: str) -> None:
             text = messages.NOT_PROPOSAL
 
         if limits.wrong_files_limit_reached(organizer_id):
-            handlers._send_reply(organizer_id, chat_id, text)
+            handlers._send_reply(organizer_id, chat_id, text, keep_waiting_on_error=True)
             handlers._send_reply(
                 organizer_id,
                 chat_id,
                 messages.WRONG_FILES_STOP,
                 buttons.back_to_menu_keyboard(),
+                keep_waiting_on_error=True,
             )
         else:
             handlers._send_reply(
@@ -84,6 +102,7 @@ def after_read(file_id: str) -> None:
                 chat_id,
                 text,
                 buttons.upload_another_keyboard(),
+                keep_waiting_on_error=True,
             )
         return
 

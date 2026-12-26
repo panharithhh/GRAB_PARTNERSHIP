@@ -51,6 +51,9 @@ def _send_reply_id(
     chat_id: int,
     text: str,
     reply_markup: list[list[dict[str, str]]] | None = None,
+    *,
+    request_id: str | None = None,
+    keep_waiting_on_error: bool = False,
 ) -> int | None:
     saved = store.save_message(
         organizer_id=organizer_id,
@@ -58,13 +61,17 @@ def _send_reply_id(
         kind="message",
         body=text,
         delivery="waiting",
+        request_id=request_id,
     )
     try:
         if reply_markup is not None:
             tg_message_id = telegram.send_buttons(chat_id, text, reply_markup)
         else:
             tg_message_id = telegram.send_message(chat_id, text)
-    except TelegramError:
+    except TelegramError as error:
+        if keep_waiting_on_error and error.error_code != 403:
+            # Leave delivery="waiting" so the send_message job retries later without raising.
+            return None
         store.mark_message_delivery(saved["id"], "failed")
         return None
     store.mark_message_delivery(saved["id"], "sent", tg_message_id=tg_message_id)
@@ -76,8 +83,21 @@ def _send_reply(
     chat_id: int,
     text: str,
     reply_markup: list[list[dict[str, str]]] | None = None,
+    *,
+    request_id: str | None = None,
+    keep_waiting_on_error: bool = False,
 ) -> bool:
-    return _send_reply_id(organizer_id, chat_id, text, reply_markup) is not None
+    return (
+        _send_reply_id(
+            organizer_id,
+            chat_id,
+            text,
+            reply_markup,
+            request_id=request_id,
+            keep_waiting_on_error=keep_waiting_on_error,
+        )
+        is not None
+    )
 
 
 def _send_menu(

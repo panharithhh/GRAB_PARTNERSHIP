@@ -83,3 +83,6 @@ ASK_DATE = "What date is the event?"
 ASK_VENUE = "Where is the venue?"
 ASK_PEOPLE = "About how many people will join?"
 ASK_PACKAGE_PRICE = "What is the correct price for {package}, in USD?"
+
+# Staff group alert (plain text only, no score, budget, phone or advice)
+GROUP_NEW = "New proposal: {event}\n{contact_name}, {organization}\n{url}"

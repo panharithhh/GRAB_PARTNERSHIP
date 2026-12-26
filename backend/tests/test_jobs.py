@@ -69,9 +69,22 @@ def test_stuck_job_is_tried_again(db):
 
 
 def test_jobs_without_a_handler_stay_waiting(db):
-    db.tables["processing_jobs"] = [job(1, "tell_event", {"event_id": 1})]
+    db.tables["processing_jobs"] = [job(1, "advice", {"request_id": "r1"})]
     assert jobs.run() == 0
     assert db.tables["processing_jobs"][0]["state"] == "waiting"
+
+
+def test_jobs_run_calls_tell_event_and_group_alert(db, monkeypatch):
+    called = []
+    monkeypatch.setattr(jobs.tell_event, "tell_event", lambda event_id: called.append(("tell_event", event_id)))
+    monkeypatch.setattr(jobs.group_alert, "group_alert", lambda request_id: called.append(("group_alert", request_id)))
+    db.tables["processing_jobs"] = [
+        job(1, "tell_event", {"event_id": 42}),
+        job(2, "group_alert", {"request_id": "r1"}),
+    ]
+    assert jobs.run() == 2
+    assert called == [("tell_event", 42), ("group_alert", "r1")]
+    assert [j["state"] for j in db.tables["processing_jobs"]] == ["done", "done"]
 
 
 def test_waiting_message_is_sent_once(db, monkeypatch):
