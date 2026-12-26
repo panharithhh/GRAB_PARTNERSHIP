@@ -1,5 +1,6 @@
-import { NotBuilt } from "@/components/NotBuilt";
+import { RequestDetailPage } from "@/components/RequestDetailPage";
 
-export default function Page() {
-  return <NotBuilt title="Request" cases="4.1, 4.4 to 4.19, 5.3, 5.15 to 5.19, 9.7" />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <RequestDetailPage id={id} />;
 }
