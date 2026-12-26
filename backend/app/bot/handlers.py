@@ -8,7 +8,7 @@ import logging
 from typing import Any
 from uuid import uuid4
 
-from app.bot import answer_flow, buttons, draft_flow, faq_flow, group_alert, messages, offer_flow, parse_answers, queue_flow, store
+from app.bot import after_read, answer_flow, buttons, draft_flow, faq_flow, group_alert, messages, offer_flow, parse_answers, queue_flow, store
 from app.services import limits, storage, telegram
 from app.services.storage import StorageError
 from app.services.telegram import FileTooLargeError, TelegramError
@@ -49,13 +49,19 @@ def _reading_file_id(conversation: dict[str, Any]) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-def _format_still_missing(missing: list[str], phone_error: str | None) -> str:
+def _format_still_missing(
+    missing: list[str],
+    phone_error: str | None,
+    text_error: str | None = None,
+) -> str:
+    leads: list[str] = []
+    if text_error:
+        leads.append(text_error)
     if phone_error == "short":
-        lead = messages.PHONE_TOO_SHORT
+        leads.append(messages.PHONE_TOO_SHORT)
     elif phone_error in ("long", "invalid"):
-        lead = messages.PHONE_NOT_VALID
-    else:
-        lead = messages.THANK_YOU
+        leads.append(messages.PHONE_NOT_VALID)
+    lead = "\n".join(leads) if leads else messages.THANK_YOU
     lines = [f"{index}. {FIELD_PROMPTS[field]}" for index, field in enumerate(missing, start=1)]
     return f"{lead}\n\n{messages.STILL_MISSING}\n" + "\n".join(lines)
 
@@ -147,28 +153,48 @@ def _send_menu(
     )
 
 
+def _leave_current_step_to_menu(
+    organizer_id: str,
+    chat_id: int,
+    conversation: dict[str, Any],
+) -> bool:
+    """Clear active step state and old prompt buttons, keeping draft/offer/question open."""
+    queue_flow.clear_another_buttons(chat_id, conversation)
+    open_draft = store.get_open_draft(organizer_id)
+    remove_keys = (
+        "summary_message_id",
+        "counter",
+        "answer",
+        "ask_grab",
+        "pending_pdf",
+        "another_message_id",
+        "contact_sent_group",
+    ) if open_draft else (
+        "counter",
+        "answer",
+        "ask_grab",
+        "pending_pdf",
+        "another_message_id",
+        "contact_sent_group",
+    )
+    if open_draft:
+        draft_flow.clear_old_summary_buttons(chat_id, conversation)
+    store.update_conversation(organizer_id, step="menu", remove_keys=remove_keys)
+    return bool(open_draft)
+
+
 def _open_menu_saving_draft(
     organizer_id: str,
     chat_id: int,
     conversation: dict[str, Any],
+    *,
+    greeting_text: str | None = None,
 ) -> None:
-    queue_flow.clear_another_buttons(chat_id, conversation)
-    open_draft = store.get_open_draft(organizer_id)
-    if open_draft:
-        draft_flow.clear_old_summary_buttons(chat_id, conversation)
-        store.update_conversation(
-            organizer_id,
-            step="menu",
-            remove_keys=("summary_message_id", "counter", "answer", "ask_grab", "pending_pdf", "another_message_id", "contact_sent_group"),
-        )
-        _send_menu(organizer_id, chat_id, messages.SAVED, has_open_draft=True)
+    has_open_draft = _leave_current_step_to_menu(organizer_id, chat_id, conversation)
+    if has_open_draft:
+        _send_menu(organizer_id, chat_id, greeting_text or messages.SAVED, has_open_draft=True)
         return
-    store.update_conversation(
-        organizer_id,
-        step="menu",
-        remove_keys=("counter", "answer", "ask_grab", "pending_pdf", "another_message_id", "contact_sent_group"),
-    )
-    _send_menu(organizer_id, chat_id, messages.MENU, has_open_draft=False)
+    _send_menu(organizer_id, chat_id, greeting_text or messages.MENU, has_open_draft=False)
 
 
 def _send_pdf_prompt(organizer_id: str, chat_id: int) -> None:
@@ -220,6 +246,21 @@ def _repeat_or_back(
         _repeat_contact_prompt(organizer, organizer_id, chat_id)
         return
 
+    if step == "ask_team":
+        _send_reply(organizer_id, chat_id, notice)
+        _send_reply(organizer_id, chat_id, messages.ASK_TEAM, buttons.back_to_menu_keyboard())
+        return
+
+    if step == "ask_pick":
+        open_reqs = store.list_open_or_approved_requests(organizer_id)
+        if len(open_reqs) >= 2:
+            _send_reply(organizer_id, chat_id, notice)
+            _send_reply(organizer_id, chat_id, messages.WHICH_EVENT, buttons.which_event_keyboard(open_reqs))
+            return
+        _send_reply(organizer_id, chat_id, notice)
+        _send_reply(organizer_id, chat_id, messages.ASK_TEAM, buttons.back_to_menu_keyboard())
+        return
+
     if step in draft_flow.DRAFT_STEPS:
         open_draft = store.get_open_draft(organizer_id)
         if open_draft:
@@ -228,6 +269,37 @@ def _repeat_or_back(
             return
 
     _send_reply(organizer_id, chat_id, notice, buttons.back_to_menu_keyboard())
+
+
+def _non_text_placeholder(message: dict[str, Any]) -> str:
+    if message.get("location"):
+        return "[location]"
+    if message.get("contact"):
+        return "[contact]"
+    if message.get("poll"):
+        return "[poll]"
+    return "[file]"
+
+
+def _repeat_typing_step(
+    organizer: dict[str, Any],
+    conversation: dict[str, Any],
+    chat_id: int,
+) -> None:
+    organizer_id = organizer["id"]
+    step = conversation.get("step") or "menu"
+    if step == "contact":
+        _repeat_contact_prompt(organizer, organizer_id, chat_id)
+    elif step == "counter":
+        offer_flow.repeat_counter_prompt(organizer_id, chat_id, conversation, _send_reply_id)
+    elif step == "ask_team":
+        _send_reply(organizer_id, chat_id, messages.ASK_TEAM, buttons.back_to_menu_keyboard())
+    elif step in ("draft_missing", "draft_edit"):
+        open_draft = store.get_open_draft(organizer_id)
+        if open_draft:
+            draft_flow.repeat_current_step(organizer_id, chat_id, open_draft, conversation, _send_reply_id)
+        else:
+            _open_menu_saving_draft(organizer_id, chat_id, conversation, greeting_text=messages.HELLO)
 
 
 def _handle_upload_prompt(
@@ -240,7 +312,10 @@ def _handle_upload_prompt(
         offer_flow.repeat_counter_prompt(organizer_id, chat_id, conversation, _send_reply_id)
         return
 
-    if _reading_file_id(conversation):
+    reading_id = _reading_file_id(conversation)
+    if reading_id:
+        if after_read.recover_stuck_reading(organizer_id, reading_id):
+            return
         _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
         return
     open_draft = store.get_open_draft(organizer_id)
@@ -295,8 +370,7 @@ def _validate_doc_and_limits(
 
     mime_type = doc.get("mime_type")
     mime_lower = mime_type.strip().lower() if isinstance(mime_type, str) else ""
-    raw_name = doc.get("file_name")
-    file_name = raw_name if isinstance(raw_name, str) and raw_name.strip() else "proposal.pdf"
+    file_name = queue_flow.clean_file_name(doc.get("file_name"))
     if mime_lower != "application/pdf" and not file_name.lower().endswith(".pdf"):
         _send_reply(organizer_id, chat_id, messages.NOT_PDF, markup)
         return None
@@ -408,6 +482,8 @@ def _handle_file(
 
     reading_id = _reading_file_id(conversation)
     if reading_id:
+        if after_read.recover_stuck_reading(organizer_id, reading_id):
+            return
         conv_data = conversation.get("data") if isinstance(conversation.get("data"), dict) else {}
         if media_group_id and conv_data.get("reading_media_group_id") == media_group_id:
             checked = _validate_doc_and_limits(organizer_id, chat_id, doc, oversize)
@@ -569,13 +645,16 @@ def _handle_message(message: dict[str, Any]) -> None:
             organizer_id=organizer_id,
             sender="organizer",
             kind="message",
-            body="[file]",
+            body=_non_text_placeholder(message),
             tg_message_id=message.get("message_id"),
         )
-        if _reading_file_id(conversation) and step == "reading":
+        reading_id = _reading_file_id(conversation)
+        if reading_id and step == "reading":
+            if after_read.recover_stuck_reading(organizer_id, reading_id):
+                return
             _send_reply(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
             return
-        _send_menu(organizer_id, chat_id, messages.MENU)
+        _repeat_or_back(organizer, conversation, chat_id, messages.TEXT_OR_PDF)
         return
 
     command = _command_from(text)
@@ -631,7 +710,10 @@ def _handle_message(message: dict[str, Any]) -> None:
         return
 
     if parse_answers.is_greeting(text):
-        _send_menu(organizer_id, chat_id, messages.HELLO)
+        if step in ("contact", "draft_missing", "draft_edit", "counter", "ask_team"):
+            _repeat_typing_step(organizer, conversation, chat_id)
+            return
+        _open_menu_saving_draft(organizer_id, chat_id, conversation, greeting_text=messages.HELLO)
         return
 
     if step in ("menu", "send_pdf") and parse_answers.is_menu_word(text):
@@ -656,7 +738,7 @@ def _handle_message(message: dict[str, Any]) -> None:
             _send_reply(
                 organizer_id,
                 chat_id,
-                _format_still_missing(still_missing, parsed.phone_error),
+                _format_still_missing(still_missing, parsed.phone_error, parsed.text_error),
                 buttons.back_to_menu_keyboard(),
             )
             return
@@ -926,6 +1008,7 @@ def _handle_callback(callback: dict[str, Any]) -> None:
             answer_id = int(data[len(buttons.FAQ_ANSWER_PREFIX):])
         except ValueError:
             return
+        _leave_current_step_to_menu(organizer_id, chat_id, conversation)
         faq_flow.handle_faq_button(answer_id, organizer_id, chat_id, _send_reply_id)
         return
 
@@ -956,10 +1039,12 @@ def _handle_callback(callback: dict[str, Any]) -> None:
         return
 
     if data == buttons.MENU_MINE:
+        _leave_current_step_to_menu(organizer_id, chat_id, conversation)
         _handle_my_proposals(organizer_id, chat_id)
         return
 
     if data == buttons.MENU_ASK:
+        _leave_current_step_to_menu(organizer_id, chat_id, conversation)
         _handle_ask_question(organizer_id, chat_id)
         return
 

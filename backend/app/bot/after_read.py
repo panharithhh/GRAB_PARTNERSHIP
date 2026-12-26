@@ -1,4 +1,5 @@
 """Runs after AI1 finishes reading a PDF and updates proposal_files. Owner: FS3."""
+from datetime import datetime, timedelta, timezone
 import logging
 from typing import Any
 
@@ -6,6 +7,68 @@ from app.bot import buttons, draft_flow, handlers, messages, queue_flow, store
 from app.services import limits
 
 logger = logging.getLogger(__name__)
+
+STUCK_NO_JOB_AFTER = timedelta(minutes=10)
+STUCK_DONE_AFTER = timedelta(minutes=2)
+
+
+def _parse_ts(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def fail_and_notify(file_id: str) -> None:
+    """Mark a waiting/reading file as failed and send CANT_READ once via after_read."""
+    file_row = store.get_proposal_file(file_id)
+    if not file_row:
+        return
+    if file_row.get("state") in ("waiting", "reading"):
+        store.mark_proposal_file_failed(file_id)
+    after_read(file_id)
+
+
+def recover_stuck_reading(organizer_id: str, file_id: str, *, now: datetime | None = None) -> bool:
+    """Clear a stuck reading_file_id when its read job failed, never appeared, or finished long ago.
+
+    Returns True if recovered, False if the file is still waiting/running normally.
+    """
+    ref_now = now or datetime.now(timezone.utc)
+    if ref_now.tzinfo is None:
+        ref_now = ref_now.replace(tzinfo=timezone.utc)
+
+    file_row = store.get_proposal_file(file_id)
+    if not file_row:
+        store.claim_reading_file(organizer_id, file_id)
+        return True
+
+    job = store.get_read_proposal_job(file_id)
+    if job is None:
+        created_at = _parse_ts(file_row.get("created_at"))
+        if created_at is not None and ref_now - created_at > STUCK_NO_JOB_AFTER:
+            fail_and_notify(file_id)
+            return True
+        return False
+
+    state = job.get("state")
+    if state in ("waiting", "running"):
+        return False
+    if state == "failed":
+        fail_and_notify(file_id)
+        return True
+    if state == "done":
+        done_ref = _parse_ts(job.get("started_at") or job.get("created_at"))
+        if done_ref is not None and ref_now - done_ref > STUCK_DONE_AFTER:
+            after_read(file_id)
+            return True
+        return False
+    return False
 
 
 def _send_waiting_id(

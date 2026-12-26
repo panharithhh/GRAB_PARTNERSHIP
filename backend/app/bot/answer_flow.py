@@ -4,7 +4,7 @@ Never log organizer names, phone numbers or message text.
 """
 from typing import Any, Callable
 
-from app.bot import buttons, messages, store
+from app.bot import buttons, messages, parse_answers, store
 from app.services import supabase, telegram
 from app.services.telegram import TelegramError
 
@@ -152,6 +152,15 @@ def handle_answer_text(
 
     info_id = answer["info_id"]
     question_msg_id = answer.get("question_message_id")
+
+    if not parse_answers.has_meaningful_text(text):
+        send_fn(
+            organizer_id,
+            chat_id,
+            f"{messages.SHORT_ANSWER}\n\n{messages.ANSWER_ASK}",
+            buttons.back_to_menu_keyboard(),
+        )
+        return
 
     # On unexpected errors, let it propagate so step, data and the button remain for retry.
     try:

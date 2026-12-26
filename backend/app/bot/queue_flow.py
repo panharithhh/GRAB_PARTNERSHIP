@@ -106,6 +106,20 @@ def maybe_send_one_by_one(
     return True
 
 
+MAX_FILE_NAME_LEN = 100
+
+
+def clean_file_name(raw_name: Any) -> str:
+    """Remove control characters/newlines and cap length at 100 characters."""
+    if not isinstance(raw_name, str):
+        return "proposal.pdf"
+    no_ctrl = "".join(" " if ord(ch) < 32 or ord(ch) == 127 else ch for ch in raw_name)
+    cleaned = " ".join(no_ctrl.split()).strip()
+    if not cleaned:
+        return "proposal.pdf"
+    return cleaned[:MAX_FILE_NAME_LEN].rstrip()
+
+
 def _download_checked_pdf(
     organizer_id: str,
     chat_id: int,
@@ -113,8 +127,7 @@ def _download_checked_pdf(
     send_fn: SendFn,
 ) -> tuple[str, bytes] | None:
     tg_file_id = pending.get("tg_file_id")
-    raw_name = pending.get("file_name")
-    file_name = raw_name if isinstance(raw_name, str) and raw_name.strip() else "proposal.pdf"
+    file_name = clean_file_name(pending.get("file_name"))
 
     if not isinstance(tg_file_id, str) or not tg_file_id:
         send_fn(organizer_id, chat_id, messages.CANT_READ, None)
@@ -343,7 +356,12 @@ def handle_next_button(
         return
 
     conv_data = conversation.get("data") if isinstance(conversation.get("data"), dict) else {}
-    if conv_data.get("reading_file_id"):
+    reading_id = conv_data.get("reading_file_id")
+    if isinstance(reading_id, str) and reading_id:
+        from app.bot import after_read
+
+        if after_read.recover_stuck_reading(organizer_id, reading_id):
+            return
         send_fn(organizer_id, chat_id, messages.STILL_READING, buttons.back_to_menu_keyboard())
         return
 

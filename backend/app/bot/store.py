@@ -229,8 +229,22 @@ def get_proposal_file(file_id: str) -> dict[str, Any] | None:
     rows = (
         db()
         .table("proposal_files")
-        .select("id,organizer_id,r2_key,file_name,bytes,sha256,state,ai_result")
+        .select("id,organizer_id,r2_key,file_name,bytes,sha256,state,ai_result,created_at")
         .eq("id", file_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def get_read_proposal_job(file_id: str) -> dict[str, Any] | None:
+    """Fetch the read_proposal job for a file_id, if one exists."""
+    rows = (
+        db()
+        .table("processing_jobs")
+        .select("id,state,started_at,created_at")
+        .eq("unique_key", f"read_proposal:{file_id}")
         .limit(1)
         .execute()
         .data
@@ -381,13 +395,14 @@ def has_proposals(organizer_id: str) -> bool:
 
 
 def list_requests_for_organizer(organizer_id: str) -> list[dict[str, Any]]:
-    """Fetch an organizer's requests for My proposals (never score or staff name)."""
+    """Fetch an organizer's newest 10 requests for My proposals (never score or staff name)."""
     return (
         db()
         .table("requests")
         .select("id,name,status,end_reason,submitted_at")
         .eq("organizer_id", organizer_id)
         .order("submitted_at", desc=True)
+        .limit(10)
         .execute()
         .data
     )

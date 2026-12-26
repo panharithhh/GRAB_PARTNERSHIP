@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from app.ai import read_proposal
-from app.bot import buttons, group_alert, tell_event
+from app.bot import after_read, buttons, group_alert, tell_event
 from app.models.proposal import ProposalRead
 from app.services import scoring, supabase, telegram
 
@@ -85,6 +85,11 @@ def _gave_up(job: dict) -> None:
         message = supabase.get_message(job["input"]["message_id"])
         if message and message["delivery"] == "waiting":  # never call a sent message failed
             supabase.set_delivery(message["id"], "failed")
+    elif job["kind"] == "read_proposal":
+        try:
+            after_read.fail_and_notify(job["input"]["file_id"])
+        except Exception as error:
+            log.warning("after_read on gave_up failed: %s", type(error).__name__)
 
 
 def _failed(job: dict, tries: int, error: str) -> None:
