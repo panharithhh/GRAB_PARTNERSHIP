@@ -85,8 +85,12 @@ def test_waiting_message_is_sent_once(db, monkeypatch):
     assert db.tables["messages"][0]["delivery"] == "sent"
 
 
-def test_timer_endpoint_runs_the_jobs(db):
+def test_timer_endpoint_runs_the_jobs(db, monkeypatch):
     from fastapi.testclient import TestClient
+
+    from app.services import reminders
+    monkeypatch.setattr(reminders, "run", lambda: None)
+    monkeypatch.setattr(supabase, "close_due", lambda: 0)
 
     from app.main import app
     r = TestClient(app).post("/api/v1/internal/run-jobs", headers={"X-Cron-Secret": "test-cron-secret-1"})
