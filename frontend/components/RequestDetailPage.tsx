@@ -7,11 +7,13 @@ import { DecisionCard, OrganizerSaid } from "@/components/DecisionCard";
 import { Facts } from "@/components/Facts";
 import { NextStep } from "@/components/NextStep";
 import { Empty, Failed, Loading } from "@/components/PageState";
+import { PackageChoice } from "@/components/PackageChoice";
 import { RequestColumns, RequestTicket } from "@/components/RequestTicket";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { ApiError, api, approve, approveCounter } from "@/lib/api";
 import { day, money } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import type { Status } from "@/lib/status";
 
 // Change this to false when GET /requests/{id} is ready.
@@ -123,13 +125,42 @@ function actionLabel(action: string, request: RequestDetail) {
   return "Decline";
 }
 
-function DecisionActions({ request }: { request: RequestDetail }) {
+function DecisionActions({
+  request,
+  selectedPackage,
+  approving,
+  approvalError,
+  onPackageChange,
+  onApprove,
+}: {
+  request: RequestDetail;
+  selectedPackage?: number;
+  approving: boolean;
+  approvalError?: string;
+  onPackageChange: (id: number) => void;
+  onApprove: () => void;
+}) {
   const actions = ACTIONS[request.status];
   if (actions.length === 0) return <p className="text-muted-foreground">No decision is needed.</p>;
+  const canApprove = actions.includes("approve");
+  const needsPackage = canApprove && !request.offer && request.packages.length > 0;
+  const selectedPackageName = request.packages.find((item) => item.id === selectedPackage)?.name;
 
   return (
     <>
-      {actions.map((action) => (
+      {approvalError && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-danger">{approvalError}</p>}
+      {needsPackage && <PackageChoice packages={request.packages} budgetLeft={request.budget_left} value={selectedPackage} onChange={onPackageChange} />}
+      {canApprove && (
+        <Button
+          type="button"
+          size="lg"
+          disabled={approving || (needsPackage && selectedPackage === undefined)}
+          onClick={onApprove}
+        >
+          {approving ? "Approving…" : request.offer ? "Approve this offer" : selectedPackageName ? `Approve ${selectedPackageName} package` : needsPackage ? "Choose a package to approve" : "Approve request"}
+        </Button>
+      )}
+      {actions.filter((action) => action !== "approve").map((action) => (
         <Button
           key={action}
           type="button"
@@ -201,12 +232,46 @@ async function loadRequest(id: string) {
 
 export function RequestDetailPage({ id }: { id: string }) {
   const [request, setRequest] = useState<RequestDetail>();
+  const [selectedPackage, setSelectedPackage] = useState<number>();
+  const [approving, setApproving] = useState(false);
+  const [approvalError, setApprovalError] = useState<string>();
   const [loadedKey, setLoadedKey] = useState<string>();
   const [failedKey, setFailedKey] = useState<string>();
   const [retryKey, setRetryKey] = useState(0);
   const requestKey = `${id}:${retryKey}`;
   const loading = loadedKey !== requestKey;
   const failed = failedKey === requestKey;
+
+  async function handleApprove() {
+    if (!request || approving) return;
+    const packageId = request.offer ? undefined : selectedPackage;
+    if (!request.offer && request.packages.length > 0 && packageId === undefined) return;
+
+    setApproving(true);
+    setApprovalError(undefined);
+    const loadingId = notify.loading("Approving request…");
+    try {
+      if (request.offer) {
+        await approveCounter(request.id, request.offer.id);
+      } else {
+        // approve() sends only package_id when selected, otherwise an empty object.
+        await approve(request.id, packageId);
+      }
+      notify.dismiss(loadingId);
+      notify.success("Request approved successfully.");
+    } catch (error) {
+      notify.dismiss(loadingId);
+      const message = error instanceof ApiError && error.code === "over_budget"
+        ? "Not enough budget. Send a counter offer."
+        : error instanceof ApiError && error.code === "already_changed"
+          ? "This request has already changed. Refresh the page before deciding again."
+          : "We couldn’t approve this request. Please try again.";
+      setApprovalError(message);
+      notify.error(message);
+    } finally {
+      setApproving(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -279,7 +344,17 @@ export function RequestDetailPage({ id }: { id: string }) {
               <DecisionCard>
                 {request.organizer_said && <OrganizerSaid label="Organizer wrote in chat:">{request.organizer_said.text}</OrganizerSaid>}
                 {request.agreed && <OrganizerSaid label={`Agreed by ${request.agreed.by}:`}>{request.agreed.includes}</OrganizerSaid>}
-                <DecisionActions request={request} />
+                <DecisionActions
+                  request={request}
+                  selectedPackage={selectedPackage}
+                  approving={approving}
+                  approvalError={approvalError}
+                  onPackageChange={(packageId) => {
+                    setSelectedPackage(packageId);
+                    setApprovalError(undefined);
+                  }}
+                  onApprove={() => void handleApprove()}
+                />
               </DecisionCard>
               <History history={request.history} />
             </>
