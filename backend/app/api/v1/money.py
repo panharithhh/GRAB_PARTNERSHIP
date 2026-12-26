@@ -10,7 +10,7 @@ from app.services.views import money
 
 router = APIRouter(tags=["budget and scoring"])
 FIELDS = ("version", "audience_fit", "mobility_demand", "measurable_value", "brand_visibility", "min_weeks",
-          "min_people", "reach_percent", "cities", "event_types", "low_score_below")
+          "cities", "event_types", "low_score_below")
 
 
 @router.get("/budget")

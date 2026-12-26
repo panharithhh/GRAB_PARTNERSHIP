@@ -36,7 +36,7 @@ Read AGENTS.md first. Read frontend/AGENTS.md. Build the Requests page with the 
 
 ### 1.3 Request page
 ```
-Read AGENTS.md first. Read frontend/AGENTS.md. Build the request page: RequestTicket, NextStep, Facts, RequestColumns, the four rules, score details with score_notes, Advice, the other ride app if there is one, organizer and history. Use the sample answer of GET /requests/{id}. Show only the buttons each status allows, as in docs/PRD.md and the prototype.
+Read AGENTS.md first. Read frontend/AGENTS.md. Build the request page: RequestTicket, NextStep, Facts, RequestColumns, the three rules, score details with score_notes, Advice, the other ride app if there is one, organizer and history. Use the sample answer of GET /requests/{id}. Show only the buttons each status allows, as in docs/PRD.md and the prototype.
 ```
 | | |
 |---|---|

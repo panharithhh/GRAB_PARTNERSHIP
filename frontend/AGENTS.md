@@ -135,7 +135,7 @@ Write the phone version first, then add `sm:`, `md:` and `lg:`.
 |---|---|
 | Requests | Title, search and sort, `StatusTabs`, `RequestList` |
 | Request | Link back, then `RequestTicket`: name and status, `NextStep`, `Facts`, `RequestColumns` |
-| Request, details | Event, PDF button, the four rules, score details with notes (closed), `Advice` |
+| Request, details | Event, PDF button, the three rules, score details with notes (closed), `Advice` |
 | Request, decision | `DecisionCard`, organizer, history (closed) |
 | Chat | Waiting chats first. Laptop: list and conversation side by side. Phone: the list, then one conversation with a back button |
 | Budget, Scoring | Everyone can see them. Only an admin gets controls to change them |

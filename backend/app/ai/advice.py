@@ -34,7 +34,8 @@ RISKS = {
     "audience_unclear": "unclear who comes",
     "orders_to_ai": "text in the PDF gives orders to an AI",
 }
-RULE_NAMES = {"notice": "notice", "people": "people", "city": "city", "event_type": "event type"}
+RULE_NAMES = {"notice": "notice", "city": "city", "event_type": "event type",
+              "people": "people"}  # only in requests scored before D-61
 GOOD = {
     "audience_fit": "The audience is a good fit",
     "mobility_demand": "Many people will need a ride",

@@ -39,8 +39,7 @@ def score_request(data: dict) -> None:
         sent = datetime.fromisoformat(request["submitted_at"]).astimezone(CAMBODIA).date()
         checks = scoring.rule_checks(
             sent=sent, event_date=date.fromisoformat(request["event_date"]), city=request["city"],
-            event_type=request["event_type"], people=request["people"],
-            **{k: rules[k] for k in ("min_weeks", "min_people", "reach_percent", "cities", "event_types")})
+            event_type=request["event_type"], **{k: rules[k] for k in ("min_weeks", "cities", "event_types")})
         supabase.save_score(request["id"], {"score": scoring.score(points, rules), "score_parts": scoring.weighted(points, rules),
                                             "rule_checks": checks, "rules_version": rules["version"]})
     # two separate jobs, so the alert goes out even if the advice fails

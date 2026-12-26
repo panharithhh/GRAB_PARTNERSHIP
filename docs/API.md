@@ -25,12 +25,12 @@ Portal calls send `Authorization: Bearer <Supabase token>`. The server checks th
 | `POST /conversations/{organizer_id}/messages` | `{ "body": "...", "reply_to": 12 }` | |
 | `GET /budget`, `GET /scoring` | | Everyone on the team can see these |
 
-`GET /scoring` answers with `version`, `audience_fit`, `mobility_demand`, `measurable_value`, `brand_visibility`, `min_weeks`, `min_people`, `reach_percent`, `cities`, `event_types` and `low_score_below`.
+`GET /scoring` answers with `version`, `audience_fit`, `mobility_demand`, `measurable_value`, `brand_visibility`, `min_weeks`, `cities`, `event_types` and `low_score_below`.
 
 ## Admin only
 | Call | Notes |
 |---|---|
-| `PUT /admin/scoring` | Weights must add up to 100. Also `min_weeks`, `min_people`, `reach_percent`, `cities` and `event_types`. Creates a new rules version |
+| `PUT /admin/scoring` | Weights must add up to 100. Also `min_weeks`, `cities` and `event_types`. Creates a new rules version |
 | `PUT /admin/settings` | Budget, limits, days |
 | `GET, POST, PUT, DELETE /admin/bot-answers` | |
 | `GET /admin/bot-questions` | Questions without an answer |
@@ -41,7 +41,7 @@ Admin bodies use the database column names. `PUT` needs every field.
 
 | Call | Body |
 |---|---|
-| `PUT /admin/scoring` | `audience_fit`, `mobility_demand`, `measurable_value`, `brand_visibility`, `min_weeks`, `min_people`, `reach_percent`, `cities`, `event_types` |
+| `PUT /admin/scoring` | `audience_fit`, `mobility_demand`, `measurable_value`, `brand_visibility`, `min_weeks`, `cities`, `event_types` |
 | `PUT /admin/settings` | `monthly_budget`, `max_proposals_per_day`, `max_wrong_files_per_day`, `offer_days`, `quiet_hours`, `contact_days`, `group_alerts` |
 | `POST /admin/bot-answers`, `PUT /admin/bot-answers/{id}` | `question`, `answer`, `other_words`, `show_as_button`, `position`. The same question twice gives 409 `already_exists` |
 | `PATCH /admin/staff/{user_id}` | `role` or `disabled`. An admin cannot turn off or demote themselves (409 `move_not_allowed`) |
@@ -102,7 +102,6 @@ FS2 can build every page with these before the backend is ready. FS1 must return
   "weights": { "audience_fit": 30, "mobility_demand": 25, "measurable_value": 20, "brand_visibility": 25 },
   "rule_checks": [
     { "rule": "notice", "ok": true, "text": "Notice: 56 days (needs 28)" },
-    { "rule": "people", "ok": true, "text": "People: 5,000 expected, 2,500 for Grab (needs 500)" },
     { "rule": "city", "ok": true, "text": "City: Sihanoukville" },
     { "rule": "event_type", "ok": true, "text": "Event type: Festival" }
   ],

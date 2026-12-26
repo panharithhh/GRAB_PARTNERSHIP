@@ -63,7 +63,7 @@ sequenceDiagram
     O->>B: Edit if needed, then Confirm
     B->>D: Create the request
     B->>O: Received, with the request number
-    B->>D: Code saves the score and the four rules
+    B->>D: Code saves the score and the three rules
     B->>J: Facts, score, rules, budget left
     J-->>B: One suggestion and five risks
     B->>D: Save the suggestion and code's reasons
@@ -204,11 +204,12 @@ A detail that is not in the PDF gives **0**. The bot does not ask for it, and st
 
 **Example the whole team checks: 75.** Night Run: mostly working professionals, ages 15 to 45 and over, limited parking, reach 9,000, rides 900, and booth, stage, logo and pickup point. 15 + 15 + 20 + 25.
 
-**Four rules, only as warnings:**
+**Three rules, only as warnings:**
 1. At least 4 weeks before the event
-2. At least 500 people for Grab. Grab can reach at most 50% of the people, so 3,200 expected people count as 1,600
-3. Any of the 25 provinces and cities in Cambodia
-4. An event type on the list: festival, concert, sports, university, conference, exhibition, market or community. Admins can change the list
+2. Any of the 25 provinces and cities in Cambodia. Only an event outside Cambodia gets a warning
+3. An event type on the list: festival, concert, sports, university, conference, exhibition, market or community. Admins can change the list
+
+The number of people is not a rule. Staff see it, and it does not change the score.
 
 Another ride app as a sponsor is not a rule. Staff see its name, and it does not change the score.
 
@@ -217,7 +218,7 @@ The code is `backend/app/services/scoring.py`. The team's notebook imports the s
 ## Advice from Jev
 ```mermaid
 flowchart LR
-  R["Confirmed request"] --> C["Code gives the score with notes<br/>and checks the four rules"]
+  R["Confirmed request"] --> C["Code gives the score with notes<br/>and checks the three rules"]
   C --> L["List sorted by score.<br/>Under 60 goes to the bottom"]
   C --> J["Jev picks one suggestion<br/>and answers five risk questions"]
   J --> T["Code adds at most 3 reasons:<br/>rules and budget, risks, what is good"]

@@ -10,7 +10,7 @@ LONG_AGO = "2026-01-01T00:00:00+00:00"
 FACTS = {"main_audience": "working_professionals", "ages": ["15_24", "25_44", "45_plus"], "parking": "limited",
          "reach_estimate": 9000, "rides_estimate": 900, "visibility": ["booth", "stage", "logo", "pickup_point"]}
 RULES = {"version": 2, "audience_fit": 30, "mobility_demand": 25, "measurable_value": 20, "brand_visibility": 25,
-         "min_weeks": 4, "min_people": 500, "reach_percent": 50, "cities": ["Phnom Penh"], "event_types": ["Sports"]}
+         "min_weeks": 4, "cities": ["Phnom Penh"], "event_types": ["Sports"]}
 
 
 def job(n, kind, data, **more):
@@ -23,7 +23,7 @@ def db(monkeypatch):
     fake = FakeDB(
         processing_jobs=[job(1, "score_request", {"request_id": "r1"})],
         requests=[{"id": "r1", "file_id": "f1", "score": None, "submitted_at": "2026-12-25T03:00:00+00:00",
-                   "event_date": "2027-04-10", "city": "Phnom Penh", "event_type": "Sports", "people": 5000}],
+                   "event_date": "2027-04-10", "city": "Phnom Penh", "event_type": "Sports", "people": 300}],
         proposal_files=[{"id": "f1", "ai_result": {"is_proposal": True, "score_facts": FACTS}}],
         rules_versions=[{**RULES, "version": 1, "cities": []}, RULES],
     )
@@ -36,7 +36,8 @@ def test_score_is_saved_and_next_jobs_are_added(db):
     request = db.tables["requests"][0]
     assert (request["score"], request["rules_version"]) == (75, 2)
     assert sum(request["score_parts"].values()) == 75
-    assert [c["ok"] for c in request["rule_checks"]] == [True] * 4
+    # 300 people is fine: a small event gets no warning (D-61)
+    assert [(c["rule"], c["ok"]) for c in request["rule_checks"]] == [("notice", True), ("city", True), ("event_type", True)]
     assert [j["kind"] for j in db.tables["processing_jobs"][1:]] == ["advice", "group_alert"]
 
 

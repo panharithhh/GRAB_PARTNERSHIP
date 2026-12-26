@@ -1,4 +1,4 @@
-"""The score and the four rules. Code only, no AI. The team's test imports this file. Owner: FS1"""
+"""The score and the three rules. Code only, no AI. The team's test imports this file. Owner: FS1"""
 import datetime
 
 from app.models.proposal import ScoreFacts
@@ -54,15 +54,13 @@ def score_notes(f: ScoreFacts) -> dict[str, str]:
     }
 
 
-def rule_checks(*, sent: datetime.date, event_date: datetime.date, city: str, event_type: str, people: int,
-                min_weeks: int, min_people: int, reach_percent: int, cities: list[str], event_types: list[str]) -> list[dict]:
+def rule_checks(*, sent: datetime.date, event_date: datetime.date, city: str, event_type: str,
+                min_weeks: int, cities: list[str], event_types: list[str]) -> list[dict]:
     """Saved in requests.rule_checks. A missed rule is only a warning. It never hides a button or declines a request."""
     days = (event_date - sent).days
-    reach = people * reach_percent // 100
     place = city.strip().lower()
     return [
         {"rule": "notice", "ok": days >= min_weeks * 7, "text": f"Notice: {days} days (needs {min_weeks * 7})"},
-        {"rule": "people", "ok": reach >= min_people, "text": f"People: {people:,} expected, {reach:,} for Grab (needs {min_people:,})"},
         {"rule": "city", "ok": CITY_NAMES.get(place, place) in [c.lower() for c in cities], "text": f"City: {city}"},
         {"rule": "event_type", "ok": event_type.strip().lower() in [t.lower() for t in event_types], "text": f"Event type: {event_type}"},
     ]
