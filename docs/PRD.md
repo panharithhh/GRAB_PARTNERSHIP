@@ -20,7 +20,7 @@ Every proposal is read, scored and visible, so staff can review the strongest ev
 2. They send one PDF. AI reads it once, and checks that it is a proposal for one event.
 3. The bot asks for **all missing details in one message**. If some are still missing, it asks only for those.
 4. The organizer checks the summary, edits mistakes and confirms.
-5. Code gives the score and checks three rules. Jev picks one suggestion. The staff group gets an alert.
+5. Code gives the score and checks three rules. Jev picks one suggestion. The online check looks for the event and the organization. The staff group gets an alert, and it waits for neither.
 6. Staff approve, send a counter offer, ask for info or decline.
 7. The organizer gets the answer in the same chat. Grab handles the agreement outside this system.
 
@@ -61,6 +61,7 @@ Every proposal is read, scored and visible, so staff can review the strongest ev
 | S8c | Nothing is hidden. The suggestion and all buttons stay, also with a missed rule, a risk or a low score |
 | S8d | If Jev's first choice is under 50%, staff see "AI is not sure" |
 | S8e | "Write a draft" writes the words for Ask for info or a counter offer. Staff type the amount, check the text and send it |
+| S8f | The request page shows the online check: links that were found, or "We couldn't find this online. This doesn't mean it's fake." It hides nothing and never changes the score |
 | S9 | Staff can open the PDF at any time while signed in |
 | S9b | After a staff reply, the organizer's messages go straight to staff for 24 hours |
 | S10 | The portal works in light and dark, on a phone, tablet and computer |
@@ -112,6 +113,7 @@ Another ride app as a sponsor is not a rule. Staff see its name, and it does not
 | AI4 | Jev never gets a person's name, a phone number, a quote or the PDF |
 | AI5 | If Jev fails 3 times, staff still get the alert. The portal shows "No advice right now" and everything else works |
 | AI6 | On the free Gemini plan, use made-up proposals only |
+| AI7 | After Confirm, the online check searches for the event and the organization. If it fails 3 times, the portal shows "No online check right now" and everything else works |
 
 ### Requests that wait too long
 | Case | What happens |

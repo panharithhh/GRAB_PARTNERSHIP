@@ -1,8 +1,8 @@
 # Database
 
-The database is two files, run in this order: `001_init.sql`, then `002_ai_rules.sql`, both in `db/migrations/`. Every table and column is explained on the [Database plan](https://claude.ai/artifact/H5nSu91NgB6JbHXtPaMdRJ) page. If they ever disagree, the SQL files are right.
+The database is three files, run in this order: `001_init.sql`, `002_ai_rules.sql`, then `003_fact_check.sql`, all in `db/migrations/`. **FS1 still has to write 003 (task 3.4).** Until then, `requests.fact_check` and the `fact_check` job do not exist. Every table and column is explained on the [Database plan](https://claude.ai/artifact/H5nSu91NgB6JbHXtPaMdRJ) page. If they ever disagree, the SQL files are right.
 
-19 tables, 192 columns, 31 links. "Optional" means the column can be empty. `auth_users` belongs to Supabase, so never create it.
+19 tables, 193 columns, 31 links. "Optional" means the column can be empty. `auth_users` belongs to Supabase, so never create it.
 
 ```mermaid
 ---
@@ -149,6 +149,7 @@ erDiagram
     jsonb rule_checks "the three rules on that day; optional"
     int rules_version FK "optional"
     jsonb advice "Jev suggestion and reasons, never an amount; optional"
+    jsonb fact_check "links found online, only information, added in 003; optional"
     numeric agreed_amount "final amount; optional"
     text agreed_includes "optional"
     timestamptz approved_at "gives the budget month; optional"
@@ -248,7 +249,7 @@ erDiagram
   }
   processing_jobs:::jobs {
     bigint id PK
-    text kind "read_proposal, score_request, advice, send_message, tell_event, group_alert"
+    text kind "read_proposal, score_request, advice, fact_check, send_message, tell_event, group_alert"
     text unique_key UK "stops the same job twice"
     jsonb input
     text state "waiting, running, done, failed; default waiting"
@@ -261,7 +262,7 @@ erDiagram
   ai_runs:::jobs {
     bigint id PK
     bigint job_id FK "empty after the job is deleted; optional"
-    text step "read_proposal, match_question, advice, draft_message"
+    text step "read_proposal, match_question, advice, draft_message, fact_check"
     text model
     text prompt_version
     boolean ok
@@ -316,6 +317,7 @@ Every decision also adds a row to `request_events` and a `tell_event` job. The j
 | `requests.score_parts` | `{"audience_fit": 15, "mobility_demand": 15, "measurable_value": 20, "brand_visibility": 25}`, after the weights |
 | `requests.rule_checks` | `[{"rule": "event_type", "ok": false, "text": "Event type: Wedding"}]`, always the three rules |
 | `requests.advice` | `Advice` in `backend/app/models/advice.py` |
+| `requests.fact_check` | `FactCheck` in `backend/app/models/fact_check.py`. See the sample answer in `API.md` |
 
 The AI read says `type` and `date`. The draft says `event_type` and `event_date`, the same as the `requests` table.
 
@@ -328,4 +330,4 @@ cd db/tests && npm ci && npm test
 It runs the whole flow on a small database inside Node: 92 checks. It never touches Supabase. Add a check here for every change.
 
 ## Change it
-Add `003_...sql`. Never edit a file that has been run. Add columns, don't rename or remove them. Only FS1 merges migrations.
+Add a new file with the next number. Never edit a file that has been run. Add columns, don't rename or remove them. Only FS1 merges migrations.

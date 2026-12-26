@@ -11,7 +11,7 @@ Portal calls send `Authorization: Bearer <Supabase token>`. The server checks th
 |---|---|---|
 | `GET /me` | | Name and role |
 | `GET /requests?status=&q=&sort=` | | Low scores last |
-| `GET /requests/{id}` | | Details, score, offer, history, budget left |
+| `GET /requests/{id}` | | Details, score, advice, online check, offer, history, budget left |
 | `GET /requests/{id}/file` | | Returns the PDF after the staff check |
 | `POST /requests/{id}/approve` | `{ "package_id": 2 }` or `{}` | The `id` from `packages` in the request. **Never send an amount** |
 | `POST /requests/{id}/approve-counter` | `{ "offer_id": "..." }` | Approves the counter on the last offer. **Never send an amount** |
@@ -106,6 +106,11 @@ FS2 can build every page with these before the backend is ready. FS1 must return
     { "rule": "event_type", "ok": true, "text": "Event type: Festival" }
   ],
   "advice": { "suggestion": "approve", "sure": true, "reasons": ["The audience is a good fit", "It gives reach and ride estimates", "Grab is easy to see at the event"] },
+  "fact_check": {
+    "event": { "found": true, "links": [{ "title": "Coast Music Festival 2027", "url": "https://example.com/coast-music-festival" }] },
+    "organization": { "found": false, "links": [] },
+    "checked_at": "2027-02-13T09:01:00+07:00"
+  },
   "offer": null,
   "organizer_said": null,
   "organizer": { "id": "2a000000-0000-0000-0000-000000000001", "name": "Nary Sim", "org": "Coast Live Events", "phone": "010 555 063" },
@@ -118,6 +123,7 @@ FS2 can build every page with these before the backend is ready. FS1 must return
 - `organizer_said`: `{ "kind": "typed_offer", "text": "Can you give us $8,000?" }` or `counter_offer`
 - `agreed`: `{ "amount": 5000, "includes": "Silver: Banner logo", "by": "Dara", "at": "..." }`
 - `advice` is `null` when Jev did not answer. When `sure` is false, show "AI is not sure". A reason that starts with "Warning:" is red
+- `fact_check` is `null` when there is no result: show "No online check right now". When `found` is false, show "We couldn't find this online. This doesn't mean it's fake." `organization` is `null` when it was not searched: leave that line out
 - `score_notes` come from `score_notes()` in `services/scoring.py`. `rival_app` comes from the AI read
 
 `GET /conversations`

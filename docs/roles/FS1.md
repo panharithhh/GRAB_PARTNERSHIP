@@ -114,3 +114,14 @@ Read AGENTS.md first. Read docs/SECURITY.md. Help me run cases 10.1 to 10.23 on 
 | Test | 10.1 to 10.23 |
 | Done when | All pass, or are written down |
 | Waiting for someone? | All |
+
+### 3.4 Online check: database and job
+```
+Read AGENTS.md first. Read "Online check" in docs/ARCHITECTURE.md and the fact_check sample in docs/API.md. Add db/migrations/003_fact_check.sql: the column requests.fact_check (jsonb, can be empty), and fact_check in the allowed values of processing_jobs.kind and ai_runs.step. Do not edit 001 or 002. In services/jobs.py, add a fact_check job after the score, next to advice and group_alert, and call run_fact_check from ai/fact_check.py. None means the job is done, do not try again. Return fact_check in GET /requests/{id}. Add tavily_api_key to config.py, empty by default, and TAVILY_API_KEY to .env.example. Add tests, also in db/tests.
+```
+| | |
+|---|---|
+| Files | `db/migrations/003_fact_check.sql`, `services/jobs.py`, `services/supabase.py`, `api/v1/requests.py`, `config.py`, `.env.example` |
+| Test | the new tests. Turn the key off: the score, the advice and the alert still work |
+| Done when | `GET /requests/{id}` returns `fact_check`, and nothing waits for it |
+| Waiting for someone? | AI2 3.3. Until then, use the sample in `docs/API.md` |

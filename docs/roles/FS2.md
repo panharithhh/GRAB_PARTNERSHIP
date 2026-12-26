@@ -114,3 +114,14 @@ Read AGENTS.md first. Open every page at 320, 390, 768, 1024 and 1440px, in ligh
 | Test | 9.8, 10.17, 10.21 |
 | Done when | No sideways scrolling, and all text is easy to read |
 | Waiting for someone? | Nobody |
+
+### 3.3 Online check box
+```
+Read AGENTS.md first. Read frontend/AGENTS.md and the fact_check sample in docs/API.md. Under "AI advice" on the request page, add a box "Online check" with one line for the event and one for the organization. Found: show the links by their title. Not found: "We couldn't find this online. This doesn't mean it's fake." No result: "No online check right now". Show titles as plain text. Open only http and https links, in a new tab with rel="noopener noreferrer". Use these texts exactly, and never hide or turn off a button. Show the box in app/design/ too.
+```
+| | |
+|---|---|
+| Files | `components/`, request page, `app/design/` |
+| Test | found, not found, organization is null, and no result, at 390px and 1440px, in light and dark |
+| Done when | All four look right, and every button still works |
+| Waiting for someone? | FS1 3.4. Until then, use the sample answer |
