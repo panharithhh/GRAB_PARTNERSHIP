@@ -19,6 +19,7 @@ FS1 does steps 1 to 5. FS2 puts the portal online in step 6. Then everyone does 
 ## 3. Telegram
 1. BotFather: use `/revoke` on @event_partner_bot to get a new token, or make a separate bot for testing.
 2. Make the staff group, add the bot, and copy the group id. It starts with `-100`.
+3. After the bot token is in `.env`, run `.venv/bin/python -m app.bot.setup_menu` once in `backend/`. It turns on the Menu button next to the text box. Run it again for a new bot.
 
 ## 4. Cloudflare R2, Gemini and OpenRouter
 - R2: one **private** bucket. Make a key that can only read and write this bucket. Add one lifecycle rule: after 30 days, move to Infrequent Access.

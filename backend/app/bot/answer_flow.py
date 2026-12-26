@@ -77,9 +77,9 @@ def _handle_already_changed_or_missing(
             # Already answered: only remove the button.
             return
         if request.get("status") in _CLOSED_REQUEST_STATUSES:
-            send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, None)
+            send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, buttons.back_to_menu_keyboard())
             return
-    send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, None)
+    send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, buttons.back_to_menu_keyboard())
 
 
 def handle_answer_button(
@@ -94,7 +94,7 @@ def handle_answer_button(
     info, request = _info_owned_by_chat(info_id, chat_id)
     if not info or not request:
         _safe_remove_buttons(chat_id, message_id)
-        send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, None)
+        send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, buttons.back_to_menu_keyboard())
         return
     if info.get("answered_at") is not None:
         _safe_remove_buttons(chat_id, message_id)
@@ -103,7 +103,7 @@ def handle_answer_button(
     if request.get("status") in _CLOSED_REQUEST_STATUSES:
         _safe_remove_buttons(chat_id, message_id)
         _clear_answer_if_matches(organizer_id, conversation, info_id)
-        send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, None)
+        send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, buttons.back_to_menu_keyboard())
         return
 
     # Keep the button on the question until the answer is actually saved.
@@ -114,7 +114,7 @@ def handle_answer_button(
         data_updates={"answer": answer_state},
         remove_keys=("counter",),
     )
-    send_fn(organizer_id, chat_id, messages.ANSWER_ASK, None)
+    send_fn(organizer_id, chat_id, messages.ANSWER_ASK, buttons.back_to_menu_keyboard())
 
 
 def handle_answer_text(
@@ -148,5 +148,8 @@ def handle_answer_text(
     # Clear state and remove button only after answer_info succeeds.
     _safe_remove_buttons(chat_id, question_msg_id)
     store.update_conversation(organizer_id, step="menu", remove_keys=("answer",))
-    send_fn(organizer_id, chat_id, messages.ANSWER_RECEIVED, None)
-    _show_open_draft_menu_if_any(organizer_id, chat_id, send_fn)
+    if store.get_open_draft(organizer_id):
+        send_fn(organizer_id, chat_id, messages.ANSWER_RECEIVED, None)
+        _show_open_draft_menu_if_any(organizer_id, chat_id, send_fn)
+    else:
+        send_fn(organizer_id, chat_id, messages.ANSWER_RECEIVED, buttons.back_to_menu_keyboard())
