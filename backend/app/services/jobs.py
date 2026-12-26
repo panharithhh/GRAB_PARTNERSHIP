@@ -16,6 +16,15 @@ CAMBODIA = ZoneInfo("Asia/Phnom_Penh")
 MAX_TRIES = 3
 PER_RUN = 10
 STUCK_AFTER = timedelta(minutes=10)
+BOT_SENDS_FIRST = timedelta(minutes=2)  # longer than the slowest send with its retries
+
+
+class NotYet(Exception):
+    """Not an error: run this job later."""
+
+    def __init__(self, when: datetime):
+        super().__init__()
+        self.when = when
 
 
 def score_request(data: dict) -> None:
@@ -40,10 +49,19 @@ def score_request(data: dict) -> None:
 
 def send_message(data: dict) -> None:
     message = supabase.get_message(data["message_id"])
-    if not message or message["delivery"] != "waiting":
+    if not message:
         return
-    tg_id = telegram.send_message(supabase.chat_id_of(message["organizer_id"]), message["body"])
-    supabase.set_delivery(message["id"], "sent", tg_id)
+    if message["delivery"] == "waiting":
+        # The bot sends its own replies right after saving them. Only step in if it clearly did not.
+        if message["sender"] == "bot":
+            when = datetime.fromisoformat(message["created_at"]) + BOT_SENDS_FIRST
+            if when > datetime.now(timezone.utc):
+                raise NotYet(when)
+        tg_id = telegram.send_message(supabase.chat_id_of(message["organizer_id"]), message["body"])
+        supabase.set_delivery(message["id"], "sent", tg_id)
+    elif message["delivery"] != "sent":
+        return
+    # Also on a second try after the send worked. The database sets the date only once.
     if message["offer_id"]:
         supabase.offer_delivered(message["offer_id"])
 
@@ -55,7 +73,9 @@ if hasattr(read_proposal, "read_proposal"):  # AI1: def read_proposal(file_id), 
 
 def _gave_up(job: dict) -> None:
     if job["kind"] == "send_message":
-        supabase.set_delivery(job["input"]["message_id"], "failed")
+        message = supabase.get_message(job["input"]["message_id"])
+        if message and message["delivery"] == "waiting":  # never call a sent message failed
+            supabase.set_delivery(message["id"], "failed")
 
 
 def _failed(job: dict, tries: int, error: str) -> None:
@@ -77,6 +97,8 @@ def run() -> int:
             continue
         try:
             HANDLERS[job["kind"]](job["input"])
+        except NotYet as later:
+            supabase.postpone_job(job["id"], job["tries"], later.when.isoformat())
         except Exception as error:
             # only the type: the text of an error can hold personal data or a key
             log.warning("job %s (%s) failed: %s", job["id"], job["kind"], type(error).__name__)
