@@ -185,3 +185,73 @@ def update_staff(user_id: str, role: str | None, disabled: bool | None, staff_id
     if disabled is not None:
         row["disabled_at"] = _now() if disabled else None
     return bool(db().table("staff").update(row).eq("user_id", user_id).execute().data)
+
+
+# Jobs. A job is taken only by an update that still sees it "waiting", so two runs never share one.
+
+def due_jobs(kinds: list[str], limit: int) -> list[dict]:
+    return (db().table("processing_jobs").select("id,kind,input,tries").eq("state", "waiting").in_("kind", kinds)
+            .lte("run_after", _now()).order("id").limit(limit).execute().data)
+
+
+def claim_job(job: dict) -> bool:
+    row = {"state": "running", "started_at": _now(), "tries": job["tries"] + 1}
+    return bool(db().table("processing_jobs").update(row).eq("id", job["id"]).eq("state", "waiting").execute().data)
+
+
+def finish_job(job_id: int) -> None:
+    db().table("processing_jobs").update({"state": "done", "error": None}).eq("id", job_id).execute()
+
+
+def retry_job(job_id: int, error: str, run_after: str) -> None:
+    db().table("processing_jobs").update({"state": "waiting", "error": error, "run_after": run_after}).eq("id", job_id).execute()
+
+
+def fail_job(job_id: int, error: str) -> None:
+    db().table("processing_jobs").update({"state": "failed", "error": error}).eq("id", job_id).execute()
+
+
+def stuck_jobs(started_before: str) -> list[dict]:
+    return (db().table("processing_jobs").select("id,kind,input,tries").eq("state", "running")
+            .lt("started_at", started_before).execute().data)
+
+
+def add_job(kind: str, unique_key: str, data: dict) -> None:
+    """The same key twice adds nothing."""
+    row = {"kind": kind, "unique_key": unique_key, "input": data}
+    db().table("processing_jobs").upsert(row, on_conflict="unique_key", ignore_duplicates=True).execute()
+
+
+def get_request(request_id: str) -> dict | None:
+    rows = db().table("requests").select("*").eq("id", request_id).limit(1).execute().data
+    return rows[0] if rows else None
+
+
+def get_file(file_id: str) -> dict | None:
+    rows = db().table("proposal_files").select("id,r2_key,file_name,ai_result").eq("id", file_id).limit(1).execute().data
+    return rows[0] if rows else None
+
+
+def newest_rules() -> dict:
+    return db().table("rules_versions").select("*").order("version", desc=True).limit(1).execute().data[0]
+
+
+def save_score(request_id: str, values: dict) -> None:
+    db().table("requests").update(values).eq("id", request_id).execute()
+
+
+def get_message(message_id: int) -> dict | None:
+    rows = db().table("messages").select("id,organizer_id,offer_id,body,delivery").eq("id", message_id).limit(1).execute().data
+    return rows[0] if rows else None
+
+
+def chat_id_of(organizer_id: str) -> int | None:
+    rows = db().table("organizers").select("tg_chat_id").eq("id", organizer_id).limit(1).execute().data
+    return rows[0]["tg_chat_id"] if rows else None
+
+
+def set_delivery(message_id: int, delivery: str, tg_message_id: int | None = None) -> None:
+    row: dict = {"delivery": delivery}
+    if tg_message_id is not None:
+        row["tg_message_id"] = tg_message_id
+    db().table("messages").update(row).eq("id", message_id).execute()
