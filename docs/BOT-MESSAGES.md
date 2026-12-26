@@ -47,6 +47,7 @@ A typed offer **never** changes the amount they asked for. Only a confirmed coun
 | We decline | `DECLINED`, with the reason |
 | Closed by itself | `DATE_PASSED` |
 | Chat with staff | `TEAM_WILL_REPLY`, `TEAM_BUSY` (once, after 5 minutes) |
+| Staff group alert | `GROUP_NEW` (plain text, no score, budget, phone or advice) |
 | Other language | `ENGLISH_ONLY` |
 
 ## Rules

@@ -1,0 +1,30 @@
+"""Send a plain-text alert to the staff Telegram group for a new request. Owner: FS3.
+
+No buttons, phone, score, budget or advice. Not saved in messages.
+"""
+from app.bot import messages, store
+from app.config import settings
+from app.services import telegram
+
+
+def group_alert(request_id: str) -> None:
+    """Alert the staff group about a newly scored proposal request."""
+    cfg = settings()
+    if cfg.telegram_staff_group_id == 0:
+        return
+    if not store.get_delivery_settings()["group_alerts"]:
+        return
+
+    request = store.get_request_by_id(request_id)
+    if not request:
+        return
+
+    url = f"{cfg.frontend_url.rstrip('/')}/requests/{request_id}"
+    text = messages.GROUP_NEW.format(
+        event=request["name"],
+        contact_name=request["contact_name"],
+        organization=request["org_name"],
+        url=url,
+    )
+    # Let TelegramError propagate so jobs.py retries.
+    telegram.send_message(cfg.telegram_staff_group_id, text)

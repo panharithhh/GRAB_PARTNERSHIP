@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from app.ai import read_proposal
+from app.bot import group_alert, tell_event
 from app.models.proposal import ProposalRead
 from app.services import scoring, supabase, telegram
 
@@ -66,7 +67,12 @@ def send_message(data: dict) -> None:
         supabase.offer_delivered(message["offer_id"])
 
 
-HANDLERS = {"score_request": score_request, "send_message": send_message}
+HANDLERS = {
+    "score_request": score_request,
+    "send_message": send_message,
+    "tell_event": lambda data: tell_event.tell_event(data["event_id"]),
+    "group_alert": lambda data: group_alert.group_alert(data["request_id"]),
+}
 if hasattr(read_proposal, "read_proposal"):  # AI1: def read_proposal(file_id), then this starts to run
     HANDLERS["read_proposal"] = lambda data: read_proposal.read_proposal(data["file_id"])
 
