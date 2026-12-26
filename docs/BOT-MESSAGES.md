@@ -34,11 +34,11 @@ A typed offer **never** changes the amount they asked for. Only a confirmed coun
 ## When each message is sent
 | Step | Names |
 |---|---|
-| Start | `START`, `MENU`, `CONTACT` |
+| Start | `START`, `MENU`, `HELLO`, `CONTACT`, `ASK_NAME`, `ASK_ORGANIZATION`, `ASK_PHONE`, `PHONE_TOO_SHORT`, `PHONE_NOT_VALID` |
 | Before a PDF | `SEND_PDF`, `READING`, `STILL_READING` |
 | Bad file | `NOT_PDF`, `TOO_BIG`, `NO_VOICE`, `NOT_PROPOSAL`, `NOT_ONE_EVENT` (a long deal, counts as a wrong file), `CANT_READ` (after 3 tries, does not count), `WRONG_FILES_STOP`, `DAILY_LIMIT` |
-| Missing details | `MISSING`, `STILL_MISSING`, `SUPPORT_QUESTION`, `PACKAGE_PRICE` |
-| Check and confirm | `CHECK_DETAILS`, `RECEIVED`, `SAVED` |
+| Missing details | `MISSING`, `ONE_MISSING`, `STILL_MISSING`, `THANK_YOU`, `SUPPORT_QUESTION`, `PACKAGE_PRICE`, `ASK_EVENT_NAME`, `ASK_EVENT_TYPE`, `ASK_CITY`, `ASK_DATE`, `ASK_VENUE`, `ASK_PEOPLE`, `ASK_PACKAGE_PRICE`, `WRONG_PEOPLE`, `WRONG_DATE`, `WRONG_AMOUNT`, `SHORT_ANSWER` |
+| Check and confirm | `CHECK_DETAILS`, `EDIT_WHICH`, `RECEIVED`, `SAVED` |
 | Approved | `APPROVED` or `APPROVED_PACKAGE`, then `CONTACT_SOON` |
 | Offer | `OFFER`, `KEEP_OFFER`, `OFFER_REMINDER`, `OFFER_ENDED`, `OFFER_CLOSED`, `OFFER_NO_BUDGET` |
 | They decline | `OFFER_SURE`, `OFFER_DECLINED` |

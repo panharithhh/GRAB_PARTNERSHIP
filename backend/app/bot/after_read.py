@@ -1,13 +1,35 @@
 """Runs after AI1 finishes reading a PDF and updates proposal_files. Owner: FS3."""
+import logging
 from typing import Any
 
-from app.bot import buttons, handlers, messages, store
+from app.bot import buttons, draft_flow, handlers, messages, store
 from app.services import limits
+
+logger = logging.getLogger(__name__)
 
 
 def _on_proposal_ready(organizer_id: str, chat_id: int, file_row: dict[str, Any]) -> None:
-    # TODO FS3 1.4: ask for missing details and show summary.
-    return None
+    file_id = file_row["id"]
+    draft = store.get_draft_by_file(file_id)
+    if not draft:
+        store.mark_proposal_file_failed(file_id)
+        logger.warning("Draft missing after proposal read")
+        handlers._send_reply(
+            organizer_id,
+            chat_id,
+            messages.CANT_READ,
+            buttons.upload_another_keyboard(),
+        )
+        return
+
+    conversation = store.get_or_create_conversation(organizer_id)
+    draft_flow.show_initial_missing_or_summary(
+        organizer_id,
+        chat_id,
+        draft,
+        conversation,
+        handlers._send_reply_id,
+    )
 
 
 def after_read(file_id: str) -> None:

@@ -157,6 +157,7 @@ class FakeDB:
         }
 
     def table(self, name: str) -> FakeQuery:
+        self.tables.setdefault(name, [])
         return FakeQuery(self, name)
 
 

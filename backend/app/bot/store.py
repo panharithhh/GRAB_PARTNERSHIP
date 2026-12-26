@@ -6,6 +6,45 @@ from typing import Any
 
 from app.services.supabase import db
 
+DEFAULT_CITIES: tuple[str, ...] = (
+    "Banteay Meanchey",
+    "Battambang",
+    "Kampong Cham",
+    "Kampong Chhnang",
+    "Kampong Speu",
+    "Kampong Thom",
+    "Kampot",
+    "Kandal",
+    "Kep",
+    "Koh Kong",
+    "Kratie",
+    "Mondulkiri",
+    "Oddar Meanchey",
+    "Pailin",
+    "Phnom Penh",
+    "Preah Vihear",
+    "Prey Veng",
+    "Pursat",
+    "Ratanakiri",
+    "Siem Reap",
+    "Sihanoukville",
+    "Stung Treng",
+    "Svay Rieng",
+    "Takeo",
+    "Tboung Khmum",
+)
+
+DEFAULT_EVENT_TYPES: tuple[str, ...] = (
+    "Festival",
+    "Concert",
+    "Sports",
+    "University",
+    "Conference",
+    "Exhibition",
+    "Market",
+    "Community",
+)
+
 
 def get_or_create_organizer(chat_id: int) -> dict[str, Any]:
     """Create the organizer row safely if it does not exist, then return it."""
@@ -54,6 +93,28 @@ def get_or_create_conversation(organizer_id: str) -> dict[str, Any]:
 def set_step(organizer_id: str, step: str) -> None:
     """Persist the organizer's current bot step without touching conversations.data."""
     db().table("conversations").update({"step": step}).eq("organizer_id", organizer_id).execute()
+
+
+def update_conversation(
+    organizer_id: str,
+    *,
+    step: str | None = None,
+    data_updates: dict[str, Any] | None = None,
+    remove_keys: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """Update step and/or merge keys in conversations.data."""
+    conv = get_or_create_conversation(organizer_id)
+    current_data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
+    new_data = dict(current_data)
+    for key in remove_keys:
+        new_data.pop(key, None)
+    if data_updates:
+        new_data.update(data_updates)
+    payload: dict[str, Any] = {"data": new_data}
+    if step is not None:
+        payload["step"] = step
+    rows = db().table("conversations").update(payload).eq("organizer_id", organizer_id).execute().data
+    return rows[0] if rows else {**conv, **payload}
 
 
 def try_set_reading_state(organizer_id: str, file_id: str) -> bool:
@@ -149,6 +210,65 @@ def queue_read_proposal_job(file_id: str) -> dict[str, Any]:
         "input": {"file_id": file_id},
     }
     return db().table("processing_jobs").insert(row).execute().data[0]
+
+
+def get_draft_by_file(file_id: str) -> dict[str, Any] | None:
+    """Fetch a draft row by proposal file_id."""
+    rows = (
+        db()
+        .table("drafts")
+        .select("id,organizer_id,file_id,fields,missing,status")
+        .eq("file_id", file_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def get_open_draft(organizer_id: str) -> dict[str, Any] | None:
+    """Fetch the organizer's currently open draft, if any."""
+    rows = (
+        db()
+        .table("drafts")
+        .select("id,organizer_id,file_id,fields,missing,status")
+        .eq("organizer_id", organizer_id)
+        .eq("status", "open")
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def update_draft(draft_id: str, fields: dict[str, Any], missing: list[str]) -> dict[str, Any]:
+    """Persist updated fields and computed missing list on an open draft."""
+    rows = (
+        db()
+        .table("drafts")
+        .update({"fields": fields, "missing": missing})
+        .eq("id", draft_id)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else {"id": draft_id, "fields": fields, "missing": missing}
+
+
+def get_active_lists() -> tuple[list[str], list[str]]:
+    """Return (cities, event_types) from the newest rules_versions row, with safe fallbacks."""
+    try:
+        rows = db().table("rules_versions").select("version,cities,event_types").execute().data
+    except Exception:
+        rows = []
+    if rows:
+        latest = max(rows, key=lambda r: int(r.get("version") or 0))
+        cities = latest.get("cities")
+        event_types = latest.get("event_types")
+        return (
+            list(cities) if isinstance(cities, list) and cities else list(DEFAULT_CITIES),
+            list(event_types) if isinstance(event_types, list) and event_types else list(DEFAULT_EVENT_TYPES),
+        )
+    return list(DEFAULT_CITIES), list(DEFAULT_EVENT_TYPES)
 
 
 def has_proposals(organizer_id: str) -> bool:
