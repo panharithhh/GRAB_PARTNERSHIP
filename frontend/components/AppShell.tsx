@@ -4,11 +4,12 @@ import { List, Menu, MessageSquare, Settings, SlidersHorizontal, Wallet } from "
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { loadStaff } from "@/lib/staff";
 
 const PAGES = [
   ["/requests", "Requests", List],
@@ -27,11 +28,11 @@ function Brand() {
   );
 }
 
-function Links({ waiting, onGo }: { waiting: number; onGo?: () => void }) {
+function Links({ waiting, isAdmin, onGo }: { waiting: number; isAdmin: boolean; onGo?: () => void }) {
   const path = usePathname();
   return (
     <nav aria-label="Portal" className="grid gap-1">
-      {PAGES.map(([href, label, Icon]) => {
+      {PAGES.filter(([href]) => href !== "/admin" || isAdmin).map(([href, label, Icon]) => {
         const here = path.startsWith(href);
         return (
           <Link key={href} href={href} onClick={onGo} aria-current={here ? "page" : undefined}
@@ -53,6 +54,16 @@ function Links({ waiting, onGo }: { waiting: number; onGo?: () => void }) {
 /** Every signed-in page. Sidebar from 1024px, a top bar with a menu below that. */
 export function AppShell({ name, waiting = 0, onSignOut, children }: { name?: string; waiting?: number; onSignOut: () => void; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    let active = true;
+    loadStaff().then((staff) => {
+      if (active) setIsAdmin(staff.role === "admin");
+    }).catch(() => {
+      if (active) setIsAdmin(false);
+    });
+    return () => { active = false; };
+  }, []);
   const me = (
     <div className="mt-auto grid gap-2 border-t pt-4">
       {name && <span className="px-1">{name}</span>}
@@ -63,7 +74,7 @@ export function AppShell({ name, waiting = 0, onSignOut, children }: { name?: st
     <div className="min-h-dvh lg:grid lg:grid-cols-[212px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col gap-4 overflow-y-auto border-r bg-sidebar px-3 py-4 lg:flex">
         <div className="flex items-center justify-between pl-1"><Brand /></div>
-        <Links waiting={waiting} />
+        <Links waiting={waiting} isAdmin={isAdmin} />
         {me}
       </aside>
       <div className="min-w-0">
@@ -78,7 +89,7 @@ export function AppShell({ name, waiting = 0, onSignOut, children }: { name?: st
               <SheetContent className="w-72 max-w-[85vw] gap-4 p-4">
                 <SheetTitle>Menu</SheetTitle>
                 <SheetDescription className="sr-only">Pages of the staff portal</SheetDescription>
-                <Links waiting={waiting} onGo={() => setOpen(false)} />
+                <Links waiting={waiting} isAdmin={isAdmin} onGo={() => setOpen(false)} />
                 {me}
               </SheetContent>
             </Sheet>

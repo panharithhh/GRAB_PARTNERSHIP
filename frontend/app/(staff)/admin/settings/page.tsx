@@ -1,5 +1,5 @@
-import { NotBuilt } from "@/components/NotBuilt";
+import { SettingsPage } from "@/components/admin/SettingsPage";
 
 export default function Page() {
-  return <NotBuilt title="Settings" cases="4.6, 8.12 to 8.14" />;
+  return <SettingsPage />;
 }

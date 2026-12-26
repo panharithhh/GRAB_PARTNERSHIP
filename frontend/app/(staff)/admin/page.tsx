@@ -1,5 +1,5 @@
-import { NotBuilt } from "@/components/NotBuilt";
+import { DashboardPage } from "@/components/admin/DashboardPage";
 
 export default function Page() {
-  return <NotBuilt title="Dashboard" cases="9.6" />;
+  return <DashboardPage />;
 }
