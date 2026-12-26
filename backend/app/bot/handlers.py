@@ -2,12 +2,13 @@
 
 Never log organizer names, phone numbers, file names or message text.
 """
+from datetime import datetime, timezone
 import hashlib
 import logging
 from typing import Any
 from uuid import uuid4
 
-from app.bot import buttons, draft_flow, messages, offer_flow, parse_answers, store
+from app.bot import answer_flow, buttons, draft_flow, messages, offer_flow, parse_answers, store
 from app.services import limits, storage, telegram
 from app.services.storage import StorageError
 from app.services.telegram import FileTooLargeError, TelegramError
@@ -25,6 +26,19 @@ _NON_DOC_MEDIA_KEYS = ("photo", "video", "audio", "animation", "sticker", "video
 
 def _missing_contact_fields(organizer: dict[str, Any]) -> list[str]:
     return [field for field in CONTACT_FIELDS if not (organizer.get(field) or "").strip()]
+
+
+def _is_quiet_now(conversation: dict[str, Any]) -> bool:
+    raw = conversation.get("quiet_until")
+    if not raw:
+        return False
+    try:
+        until = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=timezone.utc)
+    return until > datetime.now(timezone.utc)
 
 
 def _reading_file_id(conversation: dict[str, Any]) -> str | None:
@@ -133,11 +147,11 @@ def _open_menu_saving_draft(
         store.update_conversation(
             organizer_id,
             step="menu",
-            remove_keys=("summary_message_id", "counter"),
+            remove_keys=("summary_message_id", "counter", "answer"),
         )
         _send_menu(organizer_id, chat_id, messages.SAVED, has_open_draft=True)
         return
-    store.update_conversation(organizer_id, step="menu", remove_keys=("counter",))
+    store.update_conversation(organizer_id, step="menu", remove_keys=("counter", "answer"))
     _send_menu(organizer_id, chat_id, messages.MENU, has_open_draft=False)
 
 
@@ -158,6 +172,12 @@ def _handle_upload_prompt(
     chat_id: int,
 ) -> None:
     organizer_id = organizer["id"]
+    if conversation.get("step") == "answer":
+        if message.get("document") or any(message.get(k) for k in _NON_DOC_MEDIA_KEYS):
+            _send_reply(organizer_id, chat_id, messages.NOT_PDF)
+        _send_reply(organizer_id, chat_id, messages.ANSWER_ASK)
+        return
+
     if conversation.get("step") == "counter":
         offer_flow.repeat_counter_prompt(organizer_id, chat_id, conversation, _send_reply_id)
         return
@@ -218,6 +238,12 @@ def _handle_file(
         body="[file]",
         tg_message_id=message.get("message_id"),
     )
+
+    if conversation.get("step") == "answer":
+        if message.get("document") or any(message.get(k) for k in _NON_DOC_MEDIA_KEYS):
+            _send_reply(organizer_id, chat_id, messages.NOT_PDF)
+        _send_reply(organizer_id, chat_id, messages.ANSWER_ASK)
+        return
 
     if conversation.get("step") == "counter":
         offer_flow.repeat_counter_prompt(organizer_id, chat_id, conversation, _send_reply_id)
@@ -359,6 +385,8 @@ def _handle_message(message: dict[str, Any]) -> None:
             tg_message_id=message.get("message_id"),
         )
         _send_reply(organizer_id, chat_id, messages.NO_VOICE)
+        if step == "answer":
+            _send_reply(organizer_id, chat_id, messages.ANSWER_ASK)
         return
 
     if _is_file_message(message):
@@ -380,6 +408,26 @@ def _handle_message(message: dict[str, Any]) -> None:
         _send_menu(organizer_id, chat_id, messages.MENU)
         return
 
+    # During answer step, /start and /menu still work; regular text goes straight to
+    # supabase.answer_info so we must not save a duplicate row in messages.
+    command = _command_from(text)
+    if step == "answer" and command not in ("/start", "/menu"):
+        answer_flow.handle_answer_text(organizer_id, chat_id, text, conversation, _send_reply_id)
+        return
+
+    # During quiet time at the menu, forward straight to staff without language check or reply.
+    if step == "menu" and _is_quiet_now(conversation) and command not in ("/start", "/menu"):
+        store.save_message(
+            organizer_id=organizer_id,
+            sender="organizer",
+            kind="message",
+            body=text,
+            tg_message_id=message.get("message_id"),
+            needs_reply=True,
+        )
+        # TODO FS3 2.2: send staff group alert for quiet-hours reply.
+        return
+
     store.save_message(
         organizer_id=organizer_id,
         sender="organizer",
@@ -388,7 +436,6 @@ def _handle_message(message: dict[str, Any]) -> None:
         tg_message_id=message.get("message_id"),
     )
 
-    command = _command_from(text)
     if command == "/start":
         _send_menu(organizer_id, chat_id, messages.START)
         return
@@ -460,6 +507,7 @@ def _is_draft_action_callback(data: str) -> bool:
             buttons.OFFER_KEEP_PREFIX,
             buttons.COUNTER_CONFIRM_PREFIX,
             buttons.COUNTER_EDIT_PREFIX,
+            buttons.INFO_ANSWER_PREFIX,
         )
     )
 
@@ -511,6 +559,21 @@ def _handle_callback(callback: dict[str, Any]) -> None:
         body=data,
         tg_message_id=msg_id_int,
     )
+
+    if data.startswith(buttons.INFO_ANSWER_PREFIX):
+        try:
+            info_id = int(data[len(buttons.INFO_ANSWER_PREFIX):])
+        except ValueError:
+            return
+        answer_flow.handle_answer_button(
+            info_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id
+        )
+        return
+
+    # Tapping any other button stops an active answer step (leaving the question button open).
+    if data != buttons.MENU_HOME:
+        answer_flow.clear_answer_state(organizer_id, conversation)
+        conversation = store.get_or_create_conversation(organizer_id)
 
     if data == buttons.MENU_HOME:
         _open_menu_saving_draft(organizer_id, chat_id, conversation)

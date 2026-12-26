@@ -86,7 +86,7 @@ def get_or_create_conversation(organizer_id: str) -> dict[str, Any]:
     """Create the conversation row safely if it does not exist, then return it."""
     table = db().table("conversations")
     table.upsert({"organizer_id": organizer_id}, on_conflict="organizer_id", ignore_duplicates=True).execute()
-    rows = table.select("organizer_id,step,data").eq("organizer_id", organizer_id).execute().data
+    rows = table.select("organizer_id,step,data,quiet_until").eq("organizer_id", organizer_id).execute().data
     return rows[0]
 
 
@@ -139,14 +139,14 @@ def try_set_reading_state(organizer_id: str, file_id: str) -> bool:
 def claim_reading_file(organizer_id: str, file_id: str) -> bool:
     """Atomically clear reading_file_id only if it still equals file_id.
 
-    Also clears any active counter state, and resets step to 'menu' only if it was
-    'reading' or 'counter'.
+    Also clears any active counter or answer state, and resets step to 'menu' only if
+    it was 'reading', 'counter', or 'answer'.
     """
     conv = get_or_create_conversation(organizer_id)
     data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
     if data.get("reading_file_id") != file_id:
         return False
-    new_data = {k: v for k, v in data.items() if k not in ("reading_file_id", "counter")}
+    new_data = {k: v for k, v in data.items() if k not in ("reading_file_id", "counter", "answer")}
     rows = (
         db()
         .table("conversations")
@@ -158,8 +158,8 @@ def claim_reading_file(organizer_id: str, file_id: str) -> bool:
     )
     if not rows:
         return False
-    db().table("conversations").update({"step": "menu"}).eq("organizer_id", organizer_id).eq("step", "reading").execute()
-    db().table("conversations").update({"step": "menu"}).eq("organizer_id", organizer_id).eq("step", "counter").execute()
+    for old_step in ("reading", "counter", "answer"):
+        db().table("conversations").update({"step": "menu"}).eq("organizer_id", organizer_id).eq("step", old_step).execute()
     return True
 
 
@@ -284,7 +284,7 @@ def get_request_event(event_id: int) -> dict[str, Any] | None:
     rows = (
         db()
         .table("request_events")
-        .select("id,request_id,kind,amount,package_id,note")
+        .select("id,request_id,kind,amount,offer_id,package_id,note,created_at")
         .eq("id", event_id)
         .limit(1)
         .execute()
@@ -298,7 +298,7 @@ def get_request_by_id(request_id: str) -> dict[str, Any] | None:
     rows = (
         db()
         .table("requests")
-        .select("id,organizer_id,name,contact_name,org_name,phone,support_note,agreed_includes,end_reason")
+        .select("id,organizer_id,name,contact_name,org_name,phone,status,support_note,agreed_includes,end_reason")
         .eq("id", request_id)
         .limit(1)
         .execute()
@@ -337,20 +337,79 @@ def get_delivery_settings() -> dict[str, Any]:
     return {"contact_days": int(row["contact_days"]), "group_alerts": bool(row["group_alerts"])}
 
 
-def has_request_bot_message(request_id: str, body: str) -> bool:
-    """True if a bot message with this exact body was already saved for this request."""
-    rows = (
+def has_request_bot_message(request_id: str, body: str, *, since: str | None = None) -> bool:
+    """True if a bot message with this exact body was saved for this request (optionally at or after since)."""
+    query = (
         db()
         .table("messages")
         .select("id")
         .eq("request_id", request_id)
         .eq("sender", "bot")
         .eq("body", body)
+    )
+    if since is not None:
+        query = query.gte("created_at", since)
+    rows = query.limit(1).execute().data
+    return bool(rows)
+
+
+def get_info_request_by_id(info_id: int) -> dict[str, Any] | None:
+    """Fetch one row from info_requests by id."""
+    rows = (
+        db()
+        .table("info_requests")
+        .select("id,request_id,question,asked_at,answered_at")
+        .eq("id", info_id)
         .limit(1)
         .execute()
         .data
     )
-    return bool(rows)
+    return rows[0] if rows else None
+
+
+def find_open_info_request(request_id: str, question: str, asked_near: str | None = None) -> dict[str, Any] | None:
+    """Find the unanswered info_requests row with this request and question closest to asked_near."""
+    rows = (
+        db()
+        .table("info_requests")
+        .select("id,request_id,question,asked_at,answered_at")
+        .eq("request_id", request_id)
+        .eq("question", question)
+        .is_("answered_at", "null")
+        .execute()
+        .data
+    )
+    if not rows:
+        return None
+    if len(rows) == 1 or not asked_near:
+        return rows[0]
+
+    from datetime import datetime
+
+    def _distance(row: dict[str, Any]) -> float:
+        try:
+            target = datetime.fromisoformat(str(asked_near).replace("Z", "+00:00"))
+            actual = datetime.fromisoformat(str(row["asked_at"]).replace("Z", "+00:00"))
+            return abs((actual - target).total_seconds())
+        except (KeyError, ValueError):
+            return float("inf")
+
+    return min(rows, key=_distance)
+
+
+def get_open_offer_for_request(request_id: str) -> dict[str, Any] | None:
+    """Return the open offer for a request, if one exists."""
+    rows = (
+        db()
+        .table("offers")
+        .select("id,request_id,amount,includes,status,ends_at,delivered_at")
+        .eq("request_id", request_id)
+        .eq("status", "open")
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
 
 
 def get_offer_by_id(offer_id: str) -> dict[str, Any] | None:
@@ -447,6 +506,7 @@ def save_message(
     tg_message_id: int | None = None,
     request_id: str | None = None,
     offer_id: str | None = None,
+    needs_reply: bool = False,
 ) -> dict[str, Any]:
     """Insert a row in messages and return it."""
     row: dict[str, Any] = {
@@ -462,6 +522,8 @@ def save_message(
         row["request_id"] = request_id
     if offer_id is not None:
         row["offer_id"] = offer_id
+    if needs_reply:
+        row["needs_reply"] = True
     return db().table("messages").insert(row).execute().data[0]
 
 

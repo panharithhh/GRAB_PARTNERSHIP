@@ -20,6 +20,7 @@ OFFER_YES_PREFIX = "offer:yes:"
 OFFER_KEEP_PREFIX = "offer:keep:"
 COUNTER_CONFIRM_PREFIX = "counter:ok:"
 COUNTER_EDIT_PREFIX = "counter:edit:"
+INFO_ANSWER_PREFIX = "info:answer:"
 
 LABEL_CONTINUE = "▶️ Continue my proposal"
 LABEL_SEND = "📄 Send a proposal"
@@ -36,6 +37,7 @@ LABEL_OFFER_DECLINE = "❌ Decline"
 LABEL_SUGGEST_CHANGE = "💬 Suggest a change"
 LABEL_KEEP_OFFER = "↩️ Keep the offer"
 LABEL_YES_DECLINE = "❌ Yes, decline"
+LABEL_ANSWER = "✍️ Answer"
 
 EDIT_FIELD_LABELS: tuple[tuple[str, str], ...] = (
     ("name", "Event name"),
@@ -140,3 +142,8 @@ def counter_check_keyboard(offer_id: str) -> list[list[dict[str, str]]]:
         ],
         [{"text": LABEL_KEEP_OFFER, "callback_data": f"{OFFER_KEEP_PREFIX}{offer_id}"}],
     ]
+
+
+def answer_keyboard(info_id: int) -> list[list[dict[str, str]]]:
+    """Answer button attached to a staff question."""
+    return [[{"text": LABEL_ANSWER, "callback_data": f"{INFO_ANSWER_PREFIX}{info_id}"}]]
