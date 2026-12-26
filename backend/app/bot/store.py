@@ -387,11 +387,11 @@ def mark_bot_question_sent(bot_question_id: int, organizer_id: str) -> None:
 
 
 def get_message_by_id(message_id: int) -> dict[str, Any] | None:
-    """Fetch ownership and state fields for one message row."""
+    """Fetch ownership, body and state fields for one message row."""
     rows = (
         db()
         .table("messages")
-        .select("id,organizer_id,sender,request_id,needs_reply,handled_at")
+        .select("id,organizer_id,sender,request_id,body,needs_reply,handled_at")
         .eq("id", message_id)
         .limit(1)
         .execute()
@@ -405,11 +405,14 @@ def claim_message_for_staff(
     organizer_id: str,
     *,
     request_id: str | None = None,
+    kind: str | None = None,
 ) -> bool:
     """Atomically flip needs_reply from false to true on this organizer's message."""
     payload: dict[str, Any] = {"needs_reply": True}
     if request_id is not None:
         payload["request_id"] = request_id
+    if kind is not None:
+        payload["kind"] = kind
     rows = (
         db()
         .table("messages")

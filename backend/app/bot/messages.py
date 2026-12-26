@@ -60,6 +60,7 @@ STILL_READING = "Still reading, one moment please."
 TYPED_OFFER_OPEN = "Only our team can decide on offers. Please check the details, and we will send them."
 TYPED_OFFER_SENT = "Thank you! Only our team can decide on offers. We sent your message to them, and they will reply here."
 TYPED_OFFER_NO_REQUEST = "Only our team can decide on offers. Please send your proposal first, and tell us how much support you need."
+OFFER_IN_FORM = "Please put the amount you need in your proposal. You can check and change it before you confirm."
 
 # What the bot does not answer
 WHO = "I’m the Event Partner bot, not a person. I can answer common questions about event sponsorship. For anything else, you can ask our team."
@@ -96,6 +97,7 @@ GROUP_COUNTER = "Counter offer: {event}\n{url}"
 GROUP_OFFER_DECLINED = "Offer declined: {event}\n{url}"
 GROUP_INFO_ANSWERED = "Answer received: {event}\n{url}"
 GROUP_QUESTION = "New question: {name}, {organization}\n{url}"
+GROUP_TYPED_OFFER = "Offer in the chat: {event}\n{url}"
 
 ASK_WHAT = "What would you like to know?"
 ASK_TEAM = "What would you like to ask our team?"

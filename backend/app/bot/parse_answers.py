@@ -1112,3 +1112,104 @@ def parse_counter(
             result.includes = cleaned
 
     return result
+
+
+_TYPED_INCLUDES_RE = re.compile(
+    r"\b(?:with|including|includes?|plus|for)\s+([^?;!]+)",
+    re.IGNORECASE,
+)
+_GENERIC_INCLUDES = {
+    "it",
+    "this",
+    "that",
+    "us",
+    "me",
+    "our event",
+    "the event",
+    "this event",
+    "my event",
+    "our proposal",
+    "the proposal",
+    "this proposal",
+    "our festival",
+    "the festival",
+    "this sponsorship",
+    "sponsorship",
+}
+_TRAILING_PLEASE_RE = re.compile(r"[\s,]+please\s*$", re.IGNORECASE)
+
+
+def _format_typed_includes(raw: str) -> str | None:
+    cleaned = raw.strip(" \t\r\n,.;:!?")
+    cleaned = _TRAILING_PLEASE_RE.sub("", cleaned).strip(" \t\r\n,.;:!?")
+    cleaned = _clean_support_note(cleaned)
+    if not cleaned:
+        return None
+    if cleaned.lower() in _GENERIC_INCLUDES:
+        return None
+    if len(cleaned) > MAX_SHORT_TEXT_LEN:
+        return None
+    if cleaned.lower().startswith(("is that ", "would that ", "does that ", "can you ", "could you ")):
+        return None
+    return cleaned[0].upper() + cleaned[1:]
+
+
+def parse_typed_offer(text: str) -> CounterParseResult:
+    """Extract whole-USD amount and only explicitly stated 'includes' from a chat offer.
+
+    Never saves conversational lead-ins like 'Can you give us' as includes.
+    Returns error=WRONG_AMOUNT for two amounts, Riel/foreign currencies, or cents.
+    """
+    result = CounterParseResult()
+    s = text.strip()
+    if not s:
+        return result
+
+    if _BAD_CURRENCY_RE.search(s):
+        result.error = messages.WRONG_AMOUNT
+        return result
+
+    # Strip trailing question/punctuation before scanning.
+    no_money = _NO_MONEY_LEAD_RE.match(s)
+    tokens = _MONEY_TOKEN_RE.findall(s)
+
+    if len(tokens) >= 2:
+        result.error = messages.WRONG_AMOUNT
+        return result
+
+    if len(tokens) == 1:
+        val = _parse_single_usd_token(tokens[0])
+        if val is None or val < 0 or not float(val).is_integer():
+            result.error = messages.WRONG_AMOUNT
+            return result
+        result.amount = int(round(val))
+
+        # Look for explicit includes after the money token.
+        token_match = _MONEY_TOKEN_RE.search(s)
+        after = s[token_match.end():] if token_match else ""
+        after = re.sub(r"^\s*(?:usd|us\s+dollars?|dollars?)\b", "", after, flags=re.IGNORECASE)
+
+        # 1. Explicit connector such as "with two booths", "including logo", "plus promo codes", "for a booth".
+        conn = _TYPED_INCLUDES_RE.search(after)
+        if conn:
+            inc = _format_typed_includes(conn.group(1))
+            if inc:
+                result.includes = inc
+                return result
+
+        # 2. Multi-line / semicolon / comma clause after the amount (e.g. "$5,000, booth and logo").
+        if re.match(r"^\s*[,;\r\n]+\s*\S+", after):
+            tail = re.sub(r"^\s*[,;\r\n]+\s*", "", after)
+            inc = _format_typed_includes(tail)
+            if inc:
+                result.includes = inc
+        return result
+
+    if no_money:
+        result.amount = 0
+        tail = no_money.group(1) or ""
+        inc = _format_typed_includes(tail)
+        if inc:
+            result.includes = inc
+
+    return result

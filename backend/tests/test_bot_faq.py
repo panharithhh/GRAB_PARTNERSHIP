@@ -357,7 +357,7 @@ def test_daily_limit_20_and_read_match_result_validation(env, monkeypatch):
         ("off_topic", messages.OFF_TOPIC),
         ("other_grab", messages.OTHER_GRAB),
         ("decision", messages.ONLY_TEAM_DECIDES),
-        ("offer", messages.DONT_KNOW),
+        ("offer", messages.TYPED_OFFER_NO_REQUEST),
     ):
         monkeypatch.setattr(
             match_question_mod,

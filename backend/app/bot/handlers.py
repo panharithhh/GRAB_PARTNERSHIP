@@ -495,7 +495,15 @@ def _handle_message(message: dict[str, Any]) -> None:
             return
 
     # Typed question at the menu goes through FAQ rules / match_question.
-    faq_flow.handle_typed_question(organizer_id, chat_id, text, saved_msg["id"], _send_reply_id)
+    faq_flow.handle_typed_question(
+        organizer_id,
+        chat_id,
+        text,
+        saved_msg["id"],
+        _send_reply_id,
+        organizer=organizer,
+        conversation=conversation,
+    )
 
 
 def _is_draft_action_callback(data: str) -> bool:
