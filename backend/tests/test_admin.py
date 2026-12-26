@@ -9,7 +9,7 @@ ME = "00000000-0000-0000-0000-000000000001"
 OTHER = "00000000-0000-0000-0000-000000000002"
 AUTH = {"Authorization": "Bearer good"}
 SCORING = {"audience_fit": 30, "mobility_demand": 25, "measurable_value": 20, "brand_visibility": 25,
-           "min_weeks": 4, "min_people": 500, "reach_percent": 50, "cities": ["Phnom Penh"], "event_types": ["Sports"]}
+           "min_weeks": 4, "cities": ["Phnom Penh"], "event_types": ["Sports"]}
 SETTINGS = {"monthly_budget": 25000, "max_proposals_per_day": 3, "max_wrong_files_per_day": 3,
             "offer_days": 7, "quiet_hours": 24, "contact_days": 3, "group_alerts": True}
 ANSWER = {"question": "Do you give free rides?", "answer": "We can talk about promo codes."}
@@ -53,7 +53,7 @@ def test_reviewer_is_refused_and_admin_gets_in(client, method, path, body):
     assert call(client, method, path, body).status_code == 200
 
 
-@pytest.mark.parametrize("change", [{"audience_fit": 31}, {"reach_percent": 0}, {"cities": []}, {"created_by": OTHER}])
+@pytest.mark.parametrize("change", [{"audience_fit": 31}, {"min_weeks": 53}, {"cities": []}, {"created_by": OTHER}])
 def test_bad_scoring_is_refused(client, change):
     assert call(client, "PUT", "/scoring", {**SCORING, **change}).status_code == 422
     assert client.saved == []

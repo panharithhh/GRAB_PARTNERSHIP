@@ -33,6 +33,7 @@ def test_budget(monkeypatch):
 def test_scoring_rules(monkeypatch):
     body = setup(monkeypatch).get("/api/v1/scoring", headers=AUTH).json()
     assert body["version"] == 2 and "created_by" not in body
+    assert "min_people" not in body and "reach_percent" not in body  # still in the database, not used any more (D-61)
 
 
 def test_sign_in_is_needed(monkeypatch):

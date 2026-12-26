@@ -76,12 +76,12 @@ erDiagram
     smallint measurable_value "weight; default 20"
     smallint brand_visibility "weight, all four total 100; default 25"
     smallint min_weeks "rule, only a warning; default 4"
-    int min_people "rule, compared with the people Grab can reach; default 500"
+    int min_people "not used any more, see D-61"
     text_array cities "rule, all 25 provinces and cities"
     smallint low_score_below "low scores go to the bottom; default 60"
     uuid created_by FK "optional"
     timestamptz created_at
-    smallint reach_percent "Grab can reach this part of the people; default 50"
+    smallint reach_percent "not used any more, see D-61"
     text_array event_types "rule, the types on our list"
   }
   settings:::rules {
@@ -146,7 +146,7 @@ erDiagram
     timestamptz staff_reminded_at "optional"
     smallint score "0 to 100, given by code; optional"
     jsonb score_parts "points for each part; optional"
-    jsonb rule_checks "the four rules on that day; optional"
+    jsonb rule_checks "the three rules on that day; optional"
     int rules_version FK "optional"
     jsonb advice "Jev suggestion and reasons, never an amount; optional"
     numeric agreed_amount "final amount; optional"
@@ -314,7 +314,7 @@ Every decision also adds a row to `request_events` and a `tell_event` job. The j
 | `proposal_files.ai_result` | `ProposalRead` in `backend/app/models/proposal.py`, with `score_facts` for the score and `rival_app` |
 | `drafts.fields` | `name, event_type, city, event_date, venue, people, support_amount, support_note, packages[{name, amount, includes}]` |
 | `requests.score_parts` | `{"audience_fit": 15, "mobility_demand": 15, "measurable_value": 20, "brand_visibility": 25}`, after the weights |
-| `requests.rule_checks` | `[{"rule": "event_type", "ok": false, "text": "Event type: Wedding"}]`, always the four rules |
+| `requests.rule_checks` | `[{"rule": "event_type", "ok": false, "text": "Event type: Wedding"}]`, always the three rules |
 | `requests.advice` | `Advice` in `backend/app/models/advice.py` |
 
 The AI read says `type` and `date`. The draft says `event_type` and `event_date`, the same as the `requests` table.

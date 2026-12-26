@@ -14,8 +14,6 @@ class ScoringIn(Strict):
     measurable_value: int = Field(ge=0, le=100)
     brand_visibility: int = Field(ge=0, le=100)
     min_weeks: int = Field(ge=0, le=52)
-    min_people: int = Field(ge=0, le=1_000_000)
-    reach_percent: int = Field(ge=1, le=100)
     cities: list[Name] = Field(min_length=1, max_length=50)
     event_types: list[Name] = Field(min_length=1, max_length=30)
 

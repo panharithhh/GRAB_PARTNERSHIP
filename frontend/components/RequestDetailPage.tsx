@@ -77,7 +77,6 @@ const SAMPLE_REQUEST: RequestDetail = {
   weights: { audience_fit: 30, mobility_demand: 25, measurable_value: 20, brand_visibility: 25 },
   rule_checks: [
     { rule: "notice", ok: true, text: "Notice: 56 days (needs 28)" },
-    { rule: "people", ok: true, text: "People: 5,000 expected, 2,500 for Grab (needs 500)" },
     { rule: "city", ok: true, text: "City: Sihanoukville" },
     { rule: "event_type", ok: true, text: "Event type: Festival" },
   ],
@@ -177,7 +176,7 @@ function DecisionActions({
 function Rules({ checks }: { checks: RequestDetail["rule_checks"] }) {
   return (
     <section className="grid gap-2">
-      <h2 className="font-bold">Four rules</h2>
+      <h2 className="font-bold">Three rules</h2>
       <ul className="grid gap-2">
         {checks.map((check) => (
           <li key={check.rule} className={check.ok ? "text-good" : "text-danger"}>

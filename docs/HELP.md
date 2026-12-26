@@ -12,7 +12,7 @@ Look here first. If you fix something new, add it.
 | Gemini says 429 | The free limit is reached. Wait, or use fewer test files |
 | No advice on the request | Is `OPENROUTER_API_KEY` set, and is there money left on the key? The rest works without advice |
 | The score looks too low | Open Score details. "Not in the proposal" gives 0 points. This is correct |
-| `column "reach_percent" does not exist` | `002_ai_rules.sql` was not run |
+| `column "event_types" does not exist` | `002_ai_rules.sql` was not run |
 | **The portal says 401** | Sign in again. Check that the frontend and backend use the **same** Supabase project |
 | The portal says 403 | The person is not in `staff`, or `disabled_at` is filled |
 | A CORS error in the browser | `FRONTEND_URL` in Render must be exactly the Vercel address, with no `/` at the end |

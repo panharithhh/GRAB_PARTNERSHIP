@@ -25,7 +25,7 @@ HOW TO TEST
 FAIR OR TOO MUCH
 fair_ask is our own rule of thumb, not Grab's. An ask is fair when it costs Grab:
   - at most $5 for each expected ride, or
-  - at most $2 for each person Grab can reach, when the file gives no ride number, and
+  - at most $1 for each expected person, when the file gives no ride number, and
   - never more than the $25,000 budget.
 11 cases have no fair_ask, because the ask or the crowd is missing, or the bot says no.
 

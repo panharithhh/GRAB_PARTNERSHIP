@@ -20,7 +20,7 @@ Every proposal is read, scored and visible, so staff can review the strongest ev
 2. They send one PDF. AI reads it once, and checks that it is a proposal for one event.
 3. The bot asks for **all missing details in one message**. If some are still missing, it asks only for those.
 4. The organizer checks the summary, edits mistakes and confirms.
-5. Code gives the score and checks four rules. Jev picks one suggestion. The staff group gets an alert.
+5. Code gives the score and checks three rules. Jev picks one suggestion. The staff group gets an alert.
 6. Staff approve, send a counter offer, ask for info or decline.
 7. The organizer gets the answer in the same chat. Grab handles the agreement outside this system.
 
@@ -68,7 +68,7 @@ Every proposal is read, scored and visible, so staff can review the strongest ev
 ### Admin
 | ID | Requirement |
 |---|---|
-| A1 | Change score weights (total 100), the four rules, budget and settings |
+| A1 | Change score weights (total 100), the three rules, budget and settings |
 | A2 | Add, edit and remove bot answers. See questions the bot could not answer |
 | A3 | Invite staff, change roles, turn off access |
 | A4 | Dashboard with what is waiting |
@@ -87,11 +87,12 @@ A detail that is not in the PDF gives **0**. The bot does not ask for it, and st
 
 **Example the whole team checks: 75.** Night Run: mostly working professionals, ages 15 to 45 and over, limited parking, reach 9,000, rides 900, and booth, stage, logo and pickup point. 15 + 15 + 20 + 25.
 
-**Four rules, only as warnings:**
+**Three rules, only as warnings:**
 1. At least 4 weeks before the event
-2. At least 500 people for Grab. Grab can reach at most 50% of the people, so 3,200 expected people count as 1,600
-3. Any of the 25 provinces and cities in Cambodia
-4. An event type on the list: festival, concert, sports, university, conference, exhibition, market or community. Admins can change the list
+2. Any of the 25 provinces and cities in Cambodia. Only an event outside Cambodia gets a warning
+3. An event type on the list: festival, concert, sports, university, conference, exhibition, market or community. Admins can change the list
+
+The number of people is not a rule. Staff see it, and it does not change the score.
 
 Another ride app as a sponsor is not a rule. Staff see its name, and it does not change the score.
 

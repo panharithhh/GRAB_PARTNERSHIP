@@ -1,4 +1,4 @@
-"""The agreed points, the four rules and the advice."""
+"""The agreed points, the three rules and the advice."""
 import datetime
 
 import pytest
@@ -9,7 +9,7 @@ from app.models.proposal import ProposalRead, ScoreFacts
 from app.services.scoring import points, rule_checks, score, score_notes, weighted
 
 WEIGHTS = {"audience_fit": 30, "mobility_demand": 25, "measurable_value": 20, "brand_visibility": 25}
-RULES = {"min_weeks": 4, "min_people": 500, "reach_percent": 50, "cities": ["Phnom Penh", "Siem Reap", "Mondulkiri", "Sihanoukville"],
+RULES = {"min_weeks": 4, "cities": ["Phnom Penh", "Siem Reap", "Mondulkiri", "Sihanoukville"],
          "event_types": ["Festival", "Sports"]}
 ALL = ["booth", "stage", "logo", "pickup_point"]
 NIGHT_RUN = ScoreFacts(main_audience="working_professionals", ages=["15_24", "25_44", "45_plus"], parking="limited",
@@ -40,20 +40,19 @@ def test_ages(ages, expected):
 def check(**more):
     day = datetime.date
     return [c["ok"] for c in rule_checks(**({"sent": day(2027, 2, 14), "event_date": day(2027, 3, 14), "city": "mondulkiri",
-                                             "event_type": "sports", "people": 1000} | RULES | more))]
+                                             "event_type": "sports"} | RULES | more))]
 
 
 def test_rules():
-    assert check() == [True, True, True, True]
-    assert check(people=999)[1] is False                 # only half counts, so 1,000 expected people are needed
-    assert check(city="Bangkok")[2] is False
-    assert check(city="Preah Sihanouk")[2] is True       # the same place as Sihanoukville
-    assert check(event_type="Political")[3] is False
+    assert check() == [True, True, True]
+    assert check(city="Bangkok")[1] is False
+    assert check(city="Preah Sihanouk")[1] is True       # the same place as Sihanoukville
+    assert check(event_type="Political")[2] is False
     assert check(event_date=datetime.date(2027, 3, 13))[0] is False
 
 
 NO_RISK = {"numbers_unclear": 0, "audience_unclear": 0, "cash_only": 0, "brand_risk": 0, "orders_to_ai": 0}
-OK = [{"rule": r, "ok": True, "text": ""} for r in ("notice", "people", "city", "event_type")]
+OK = [{"rule": r, "ok": True, "text": ""} for r in ("notice", "city", "event_type")]
 
 
 def advice(suggestion="approve", confidence=0.9, checks=OK, cost=5000, left=10000, **risks):

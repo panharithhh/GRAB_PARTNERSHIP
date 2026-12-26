@@ -4,6 +4,7 @@ The newest is at the top. When something changes, add a new line. Do not edit ol
 
 | ID | Date | Decision | Why |
 |---|---|---|---|
+| D-61 | 26 Dec 2026 | No minimum number of people, and no 50% count. Three rules stay, only as warnings: 4 weeks, any of the 25 provinces and cities, a type on our list. Staff still see the number of people. Replaces D-49 | One number does not fit every event: a good conference can have fewer than 500 people. Nobody can check the 50% before the event |
 | D-60 | 26 Dec 2026 | The made-up test PDFs and their answers are saved in Git, in `samples/`. Real events are not | Everyone tests with the same files |
 | D-59 | 25 Dec 2026 | Portal forms use `react-hook-form`, `zod` and Next.js Server Actions, as written in `frontend/AGENTS.md` | FS2's choice for the portal |
 | D-58 | 25 Dec 2026 | An admin cannot turn off or demote their own account | So there is always at least one admin |
