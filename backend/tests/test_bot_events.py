@@ -8,6 +8,7 @@ from app.bot import after_read, buttons, group_alert, handlers, messages, store,
 from app.config import settings
 from app.services import supabase, telegram
 from app.services.telegram import TelegramError
+from tests.fakedb import get_table_schema, parse_select_columns, project_row, validate_column, validate_write_row
 
 
 def _json_path_get(row: dict, column: str):
@@ -20,17 +21,20 @@ def _json_path_get(row: dict, column: str):
 
 class FakeQuery:
     def __init__(self, fake_db: "FakeDB", table: str) -> None:
+        get_table_schema(table)
         self.db = fake_db
         self.table = table
         self._op = "select"
+        self._selected_cols: list[str] | None = None
         self._payload = None
         self._on_conflict = ""
         self._ignore_duplicates = False
         self._filters: list[tuple[str, str, object]] = []
         self._limit: int | None = None
 
-    def select(self, _columns: str = "*") -> "FakeQuery":
+    def select(self, columns: str = "*") -> "FakeQuery":
         self._op = "select"
+        self._selected_cols = parse_select_columns(self.table, columns)
         return self
 
     def insert(self, payload: dict) -> "FakeQuery":
@@ -49,6 +53,7 @@ class FakeQuery:
         on_conflict: str = "",
         ignore_duplicates: bool = False,
     ) -> "FakeQuery":
+        validate_column(self.table, on_conflict)
         self._op = "upsert"
         self._payload = deepcopy(payload)
         self._on_conflict = on_conflict
@@ -56,10 +61,12 @@ class FakeQuery:
         return self
 
     def eq(self, column: str, value: object) -> "FakeQuery":
+        validate_column(self.table, column)
         self._filters.append((column, "eq", value))
         return self
 
     def filter(self, column: str, operator: str, value: object) -> "FakeQuery":
+        validate_column(self.table, column)
         self._filters.append((column, operator, value))
         return self
 
@@ -82,12 +89,13 @@ class FakeQuery:
 
         rows = self.db.tables.setdefault(self.table, [])
         if self._op == "select":
-            found = [deepcopy(r) for r in rows if self._matches(r)]
+            found = [project_row(r, self._selected_cols) for r in rows if self._matches(r)]
             if self._limit is not None:
                 found = found[: self._limit]
             return SimpleNamespace(data=found)
 
         if self._op == "insert":
+            validate_write_row(self.table, self._payload, is_insert=True)
             row = deepcopy(self._payload)
             if self.table == "messages":
                 self.db.next_id += 1
@@ -99,6 +107,7 @@ class FakeQuery:
             return SimpleNamespace(data=[deepcopy(row)])
 
         if self._op == "update":
+            validate_write_row(self.table, self._payload, is_insert=False)
             updated = []
             for row in rows:
                 if self._matches(row):
@@ -114,8 +123,10 @@ class FakeQuery:
             if existing is not None:
                 if self._ignore_duplicates:
                     return SimpleNamespace(data=[])
+                validate_write_row(self.table, self._payload, is_insert=False)
                 existing.update(deepcopy(self._payload))
                 return SimpleNamespace(data=[deepcopy(existing)])
+            validate_write_row(self.table, self._payload, is_insert=True)
             row = deepcopy(self._payload)
             if self.table == "conversations":
                 row.setdefault("step", "menu")
@@ -302,7 +313,7 @@ def test_staff_declined_and_submitted_and_unbuilt_kinds(env):
             {"id": 10, "request_id": "req-1", "kind": "staff_declined", "amount": None, "package_id": None, "note": "Outside budget"},
             {"id": 11, "request_id": "req-1", "kind": "submitted", "amount": None, "package_id": None, "note": None},
             {"id": 12, "request_id": "req-1", "kind": "offer_ended", "amount": None, "package_id": None, "note": None},
-            {"id": 13, "request_id": "req-1", "kind": "info_asked", "amount": None, "package_id": None, "note": "Venue?"},
+            {"id": 13, "request_id": "req-1", "kind": "still_interested", "amount": None, "package_id": None, "note": None},
             {"id": 14, "request_id": "req-1", "kind": "closed", "amount": None, "package_id": None, "note": "Date passed"},
         ]
     )
@@ -314,7 +325,7 @@ def test_staff_declined_and_submitted_and_unbuilt_kinds(env):
     tell_event.tell_event(11)
     assert len(tg.sent) == 1  # submitted sends nothing
 
-    for event_id, kind in ((12, "offer_ended"), (13, "info_asked"), (14, "closed")):
+    for event_id, kind in ((12, "offer_ended"), (13, "still_interested"), (14, "closed")):
         with pytest.raises(NotImplementedError) as exc_info:
             tell_event.tell_event(event_id)
         assert kind in str(exc_info.value)

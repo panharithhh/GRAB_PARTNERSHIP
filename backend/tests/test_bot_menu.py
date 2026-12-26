@@ -7,21 +7,25 @@ import pytest
 from app.bot import buttons, handlers, messages, store
 from app.services import telegram
 from app.services.telegram import TelegramError
+from tests.fakedb import get_table_schema, parse_select_columns, project_row, validate_column, validate_write_row
 
 
 class FakeQuery:
     def __init__(self, fake_db: "FakeDB", table: str) -> None:
+        get_table_schema(table)
         self.db = fake_db
         self.table = table
         self._op = "select"
+        self._selected_cols: list[str] | None = None
         self._payload = None
         self._on_conflict = None
         self._ignore_duplicates = False
         self._filters: list[tuple[str, object]] = []
         self._limit: int | None = None
 
-    def select(self, _columns: str = "*") -> "FakeQuery":
+    def select(self, columns: str = "*") -> "FakeQuery":
         self._op = "select"
+        self._selected_cols = parse_select_columns(self.table, columns)
         return self
 
     def insert(self, payload: dict) -> "FakeQuery":
@@ -40,6 +44,7 @@ class FakeQuery:
         on_conflict: str = "",
         ignore_duplicates: bool = False,
     ) -> "FakeQuery":
+        validate_column(self.table, on_conflict)
         self._op = "upsert"
         self._payload = deepcopy(payload)
         self._on_conflict = on_conflict
@@ -47,6 +52,7 @@ class FakeQuery:
         return self
 
     def eq(self, column: str, value: object) -> "FakeQuery":
+        validate_column(self.table, column)
         self._filters.append((column, value))
         return self
 
@@ -60,12 +66,13 @@ class FakeQuery:
     def execute(self) -> SimpleNamespace:
         rows = self.db.tables[self.table]
         if self._op == "select":
-            found = [deepcopy(r) for r in rows if self._matches(r)]
+            found = [project_row(r, self._selected_cols) for r in rows if self._matches(r)]
             if self._limit is not None:
                 found = found[: self._limit]
             return SimpleNamespace(data=found)
 
         if self._op == "insert":
+            validate_write_row(self.table, self._payload, is_insert=True)
             row = deepcopy(self._payload)
             if self.table == "messages":
                 self.db.next_message_id += 1
@@ -76,6 +83,7 @@ class FakeQuery:
             return SimpleNamespace(data=[deepcopy(row)])
 
         if self._op == "update":
+            validate_write_row(self.table, self._payload, is_insert=False)
             updated = []
             for row in rows:
                 if self._matches(row):
@@ -89,8 +97,10 @@ class FakeQuery:
             if existing is not None:
                 if self._ignore_duplicates:
                     return SimpleNamespace(data=[])
+                validate_write_row(self.table, self._payload, is_insert=False)
                 existing.update(deepcopy(self._payload))
                 return SimpleNamespace(data=[deepcopy(existing)])
+            validate_write_row(self.table, self._payload, is_insert=True)
             row = deepcopy(self._payload)
             if self.table == "organizers":
                 row.setdefault("id", str(uuid4()))

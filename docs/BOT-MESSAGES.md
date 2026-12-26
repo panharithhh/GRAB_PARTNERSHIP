@@ -40,14 +40,14 @@ A typed offer **never** changes the amount they asked for. Only a confirmed coun
 | Missing details | `MISSING`, `ONE_MISSING`, `STILL_MISSING`, `THANK_YOU`, `SUPPORT_QUESTION`, `PACKAGE_PRICE`, `ASK_EVENT_NAME`, `ASK_EVENT_TYPE`, `ASK_CITY`, `ASK_DATE`, `ASK_VENUE`, `ASK_PEOPLE`, `ASK_PACKAGE_PRICE`, `WRONG_PEOPLE`, `WRONG_DATE`, `WRONG_AMOUNT`, `SHORT_ANSWER` |
 | Check and confirm | `CHECK_DETAILS`, `EDIT_WHICH`, `RECEIVED`, `SAVED` |
 | Approved | `APPROVED` or `APPROVED_PACKAGE`, then `CONTACT_SOON` |
-| Offer | `OFFER`, `KEEP_OFFER`, `OFFER_KEPT`, `OFFER_REMINDER`, `OFFER_ENDED`, `OFFER_CLOSED`, `OFFER_NO_BUDGET` |
+| Offer | `OFFER`, `OFFER_NO_MONEY`, `KEEP_OFFER`, `KEEP_OFFER_NO_MONEY`, `OFFER_KEPT`, `OFFER_REMINDER`, `OFFER_ENDED`, `OFFER_CLOSED`, `OFFER_NO_BUDGET` |
 | They decline | `OFFER_SURE`, `OFFER_DECLINED` |
 | They counter | `COUNTER_ASK`, `COUNTER_AMOUNT`, `COUNTER_INCLUDES`, `COUNTER_CHECK`, `COUNTER_SENT` |
-| We ask for info | `ASK_INFO`, `ASK_INFO_OFFER_OPEN`, `ASK_INFO_REMINDER`, `ASK_INFO_CLOSED`, `ANSWER_RECEIVED` |
+| We ask for info | `ASK_INFO`, `ASK_INFO_OFFER_OPEN`, `ASK_INFO_REMINDER`, `ASK_INFO_CLOSED`, `ANSWER_ASK`, `ANSWER_RECEIVED`, `ANSWER_NOT_NEEDED` |
 | We decline | `DECLINED`, with the reason |
 | Closed by itself | `DATE_PASSED` |
 | Chat with staff | `TEAM_WILL_REPLY`, `TEAM_BUSY` (once, after 5 minutes) |
-| Staff group alert | `GROUP_NEW`, `GROUP_OFFER_ACCEPTED`, `GROUP_COUNTER`, `GROUP_OFFER_DECLINED` (plain text, no score, budget, phone or advice) |
+| Staff group alert | `GROUP_NEW`, `GROUP_OFFER_ACCEPTED`, `GROUP_COUNTER`, `GROUP_OFFER_DECLINED`, `GROUP_INFO_ANSWERED` (plain text, no score, budget, phone or advice) |
 | Other language | `ENGLISH_ONLY` |
 
 ## Rules

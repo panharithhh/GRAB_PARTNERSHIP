@@ -9,8 +9,6 @@ from app.bot import buttons, draft_flow, group_alert, handlers, messages, offer_
 from app.services import supabase
 
 _TODO_BY_KIND = {
-    "info_asked": "TODO FS3 2.4",
-    "info_answered": "TODO FS3 2.4",
     "offer_ended": "TODO FS3 3.1",
     "closed": "TODO FS3 3.1",
     "still_interested": "TODO FS3 2.1",
@@ -20,6 +18,7 @@ _GROUP_OFFER_TEMPLATES = {
     "offer_accepted": messages.GROUP_OFFER_ACCEPTED,
     "offer_countered": messages.GROUP_COUNTER,
     "offer_declined": messages.GROUP_OFFER_DECLINED,
+    "info_answered": messages.GROUP_INFO_ANSWERED,
 }
 
 _SUPPORTED_KINDS = {
@@ -28,6 +27,7 @@ _SUPPORTED_KINDS = {
     "staff_declined",
     "offer_sent",
     "offer_sent_again",
+    "info_asked",
     *_GROUP_OFFER_TEMPLATES,
 }
 
@@ -46,6 +46,16 @@ def _format_approved_amount(
             if isinstance(candidate, str) and candidate.strip():
                 return candidate.strip()
     return draft_flow.format_usd(amount)
+
+
+def _is_idle_at_menu(organizer_id: str) -> bool:
+    conv = store.get_or_create_conversation(organizer_id)
+    if (conv.get("step") or "menu") != "menu":
+        return False
+    data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
+    if data.get("reading_file_id") or data.get("counter") or data.get("answer"):
+        return False
+    return not store.get_open_draft(organizer_id)
 
 
 def tell_event(event_id: int) -> None:
@@ -75,6 +85,38 @@ def tell_event(event_id: int) -> None:
     organizer_id = request["organizer_id"]
     organizer = store.get_organizer_by_id(organizer_id)
     if not organizer:
+        return
+
+    if kind == "info_asked":
+        # TODO FS3 3.1: the info reminder must have the "✍️ Answer" button.
+        question = str(event.get("note") or "").strip()
+        info = store.find_open_info_request(request["id"], question, event.get("created_at"))
+        if not info:
+            return
+
+        text = messages.ASK_INFO.format(event=request["name"], question=info["question"])
+        open_offer = store.get_open_offer_for_request(request["id"])
+        if open_offer:
+            end_date = offer_flow.format_end_date(open_offer["ends_at"])
+            text = f"{text}\n\n{messages.ASK_INFO_OFFER_OPEN.format(date=end_date)}"
+
+        if store.has_request_bot_message(request["id"], text, since=event.get("created_at")):
+            return
+
+        tg_msg_id = handlers._send_reply_id(
+            organizer_id,
+            organizer["tg_chat_id"],
+            text,
+            buttons.answer_keyboard(info["id"]),
+            request_id=request["id"],
+            keep_waiting_on_error=True,
+        )
+        if _is_idle_at_menu(organizer_id):
+            store.update_conversation(
+                organizer_id,
+                step="answer",
+                data_updates={"answer": {"info_id": info["id"], "question_message_id": tg_msg_id}},
+            )
         return
 
     if kind in ("offer_sent", "offer_sent_again"):
@@ -146,7 +188,7 @@ def tell_event(event_id: int) -> None:
         text = messages.DECLINED.format(event=request["name"], reason=reason)
 
     # Avoid sending the same decision message twice for this request.
-    if store.has_request_bot_message(request["id"], text):
+    if store.has_request_bot_message(request["id"], text, since=event.get("created_at")):
         return
 
     # Do not change conversations.step, conversations.data or any open draft.
