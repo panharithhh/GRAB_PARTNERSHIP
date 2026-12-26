@@ -8,7 +8,7 @@ FS1 does steps 1 to 5. FS2 puts the portal online in step 6. Then everyone does 
 
 ## 2. Supabase (new project)
 1. Create a project. Choose a region close to Cambodia, such as Singapore.
-2. SQL Editor: run `001_init.sql` **once**, then `002_ai_rules.sql` **once**. Both are in `db/migrations/`. If you already ran 001, run only 002. Then run `check_rls.sql`. The result must be empty.
+2. SQL Editor: run `001_init.sql` **once**, then `002_ai_rules.sql` **once**. Both are in `db/migrations/`. If you already ran 001, run only 002. When `003_fact_check.sql` is merged, run it **once** too, before the new backend goes online. Then run `check_rls.sql`. The result must be empty.
 3. Authentication: turn off public sign-up. Create one user for each staff member.
 4. Add those users to `staff`:
    ```sql
@@ -21,10 +21,11 @@ FS1 does steps 1 to 5. FS2 puts the portal online in step 6. Then everyone does 
 2. Make the staff group, add the bot, and copy the group id. It starts with `-100`.
 3. After the bot token is in `.env`, run `.venv/bin/python -m app.bot.setup_menu` once in `backend/`. It turns on the Menu button next to the text box. Run it again for a new bot.
 
-## 4. Cloudflare R2, Gemini and OpenRouter
+## 4. Cloudflare R2, Gemini, OpenRouter and Tavily
 - R2: one **private** bucket. Make a key that can only read and write this bucket. Add one lifecycle rule: after 30 days, move to Infrequent Access.
 - Gemini: a new key on the free plan. Do not add billing.
 - OpenRouter (for Jev): make a key only for this app, set a small spending limit, and turn off providers that train on data in the privacy settings.
+- Tavily (for the online check): a free account at https://app.tavily.com. Do not add a card. The key is `TAVILY_API_KEY`.
 
 ## 5. Render
 Make a web service from `backend/`.
@@ -73,7 +74,7 @@ cd db/tests && npm ci && npm test    # 92 checks pass
 | Key | Where |
 |---|---|
 | Supabase publishable key | `frontend/.env.local` and Vercel. It is safe to be seen |
-| Supabase **secret** key, Telegram, R2, Gemini, OpenRouter, `CRON_SECRET` | `backend/.env` and Render. **Never** in `frontend/`, Git or a chat |
+| Supabase **secret** key, Telegram, R2, Gemini, OpenRouter, Tavily, `CRON_SECRET` | `backend/.env` and Render. **Never** in `frontend/`, Git or a chat |
 
 ## Share keys safely
 Use a password manager. Never send keys in Telegram, in an AI chat or in Git.

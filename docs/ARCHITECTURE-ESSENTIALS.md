@@ -13,12 +13,14 @@ One page. Read this before every task.
 9. **Files are private in R2.** The backend checks the sign-in, then shows the file. After 30 days files move to cheaper storage by themselves.
 10. **Every status change saves who and when**, in `request_events`.
 11. **One step = one database function.** For example `approve_request`. It saves the decision, the history and the "tell the organizer" job together, or nothing.
+12. **The online check is only information.** It shows links about the event and the organization. It never calls an event fake, changes the score or hides a button.
 
 ## Models
 | Job | Model |
 |---|---|
 | Read the PDF, match questions | Gemini 3.5 Flash-Lite |
 | Advice for staff | Jev 1.16, through OpenRouter. LangGraph runs the steps |
+| Online check, after Confirm | Tavily searches the web, Gemini 3.5 Flash-Lite picks the results that match |
 | Draft for "Ask for info" or a counter offer, only when staff tap "Write a draft" (later) | Gemini 3.5 Flash-Lite |
 
 ## Statuses

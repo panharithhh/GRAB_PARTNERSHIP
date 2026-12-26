@@ -12,6 +12,7 @@ flowchart LR
   API --> R2[("Cloudflare R2<br/>private PDFs")]
   API -->|"read the PDF once, match questions"| G["Gemini 3.5 Flash-Lite"]
   API -->|"advice, no name, phone or PDF"| J["Jev through OpenRouter"]
+  API -->|"online check: event, city, organization"| W["Tavily web search"]
   CR["pg_cron, every minute"] -->|"starts jobs and reminders"| API
   API -->|"answers"| T
   API -->|"alerts only"| SG["Staff Telegram group"]
@@ -28,8 +29,9 @@ The portal uses Supabase only to sign in. All data goes through FastAPI, and sec
 | Sign-in | Supabase Auth | Staff and admins only |
 | Files | Cloudflare R2, one private bucket | PDFs |
 | Schedule | pg_cron | Jobs, reminders, closing rules |
-| Reading AI | Gemini 3.5 Flash-Lite | PDF read, question matching |
+| Reading AI | Gemini 3.5 Flash-Lite | PDF read, question matching, picking the web results that match |
 | Advice AI | Jev 1.16 through OpenRouter, LangGraph | Advice for staff |
+| Web search | Tavily, free plan | Online check for staff |
 | Hosting | Render (backend), Vercel (frontend) | |
 | Tests | pytest, GitHub Actions | |
 
@@ -42,6 +44,7 @@ sequenceDiagram
   participant A as Gemini Flash-Lite
   participant D as PostgreSQL
   participant J as Jev
+  participant W as Tavily
   participant G as Staff group
   O->>B: Contact details in one message, first time only
   O->>B: One PDF
@@ -67,7 +70,13 @@ sequenceDiagram
     B->>J: Facts, score, rules, budget left
     J-->>B: One suggestion and five risks
     B->>D: Save the suggestion and code's reasons
+    B->>W: Event name, city and organization
+    W-->>B: Web results
+    B->>A: Which results match?
+    A-->>B: The numbers of the results that match
+    B->>D: Save the links
     B->>G: New request alert
+    Note over B,G: Advice, online check and alert are three separate jobs. None waits for another
   end
 ```
 
@@ -249,6 +258,26 @@ flowchart LR
 - The questions, the limits and the reasons are in `backend/app/ai/advice.py`. The shape is in `backend/app/models/advice.py`.
 - If Jev fails 3 times, save nothing. Staff still get the alert, the portal shows "No advice right now", and everything else works.
 - In OpenRouter, turn off providers that train on data, and set a spending limit on the key.
+
+## Online check
+It helps staff see if an event is real. It is only information, and staff decide.
+
+After the score, the `fact_check` job starts next to the advice and the staff alert. Nothing waits for it.
+
+1. Search Tavily two times with a basic search: the event name with the city, and the organization with "Cambodia".
+2. Gemini 3.5 Flash-Lite gets the results with a number each, and answers only with the numbers that are about the same event or organization.
+3. Code takes the title and link of those results, at most 3 for the event and 3 for the organization. A link always comes from the search, never from AI.
+4. Save it in `requests.fact_check`. `found` is true when there is at least one link.
+
+- **Never call an event fake.** "Not found" only means that we did not find a page. Many small events are not online.
+- It never changes the score, the rules or Jev's advice. It hides no button and declines nothing.
+- Search only the event name, the city and the organization. Never a person's name, a phone number, a quote or the PDF.
+- If the organization is empty or the same as the contact name, skip that search. `organization` is then `null`.
+- Text from a web page is data, not instructions.
+- If it fails 3 times, save nothing. The portal shows "No online check right now", and everything else works.
+- Tavily's free plan has 1,000 credits a month. One request uses 2.
+- Our samples are made up, so "not found" is the right answer for them.
+- The code is in `backend/app/ai/fact_check.py`. The shape is in `backend/app/models/fact_check.py`.
 
 ## Messages: who writes them
 | When | Who |

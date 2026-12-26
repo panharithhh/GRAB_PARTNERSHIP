@@ -1,12 +1,12 @@
 # AI2, advice
 
-**You own:** advice from Jev, its warnings, and the user test plan.
+**You own:** advice from Jev, its warnings, the online check, and the user test plan.
 
 **You give:** FS2 the advice on the request page. The team the test results.
 
-**You need:** AI1 the PDF result. An OpenRouter key with a spending limit.
+**You need:** AI1 the PDF result. An OpenRouter key with a spending limit. A free Tavily key.
 
-**Your folders:** `backend/app/ai/advice.py`, `backend/app/models/advice.py`, `docs/USER-TEST.md`. To change another folder, ask its owner.
+**Your folders:** `backend/app/ai/advice.py`, `backend/app/models/advice.py`, `backend/app/ai/fact_check.py`, `backend/app/models/fact_check.py`, `docs/USER-TEST.md`. To change another folder, ask its owner.
 
 Do the tasks in order. Ask the AI for a plan before it writes code.
 
@@ -79,3 +79,14 @@ Read AGENTS.md first. Build ai/draft_message.py and POST /requests/{id}/draft wi
 | Test | 4.25, 4.32 |
 | Done when | Staff can change the draft |
 | Waiting for someone? | Skip if time is short |
+
+### 3.3 Online check
+```
+Read AGENTS.md first. Read "Online check" in docs/ARCHITECTURE.md and the fact_check sample in docs/API.md. Build models/fact_check.py with the shape FactCheck, and ai/fact_check.py with run_fact_check(*, request, save). Use httpx for Tavily (POST https://api.tavily.com/search, basic search) and Gemini 3.5 Flash-Lite as in ai/draft_message.py. No new library. Gemini answers only with the numbers of the results that match, and code takes the links from the search. Search only the event name, city and organization. If it fails 3 times, return None and save nothing. Never call an event fake. Add tests with fake replies: found, not found, a number that does not exist, no key, a failed search, the organization is the same as the contact name, and a web page that gives orders to the AI.
+```
+| | |
+|---|---|
+| Files | `ai/fact_check.py`, `models/fact_check.py` |
+| Test | the new tests, and about 10 searches with names of public events |
+| Done when | A public event gives the right links, and a made-up sample gives "not found" |
+| Waiting for someone? | FS1 3.4 for the setting `tavily_api_key`. Until then, test with fake replies |

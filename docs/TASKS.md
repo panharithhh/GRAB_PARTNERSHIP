@@ -53,18 +53,22 @@ The board shows **who does what now**. This file shows **the order**. The prompt
 | Who | Tasks |
 |---|---|
 | All | Test with 5 or more people. **Fix what they found before you build anything new** |
-| FS1 | 3.1 reminders, 3.2 admin, 3.3 security tests |
-| FS2 | 3.1 admin pages, 3.2 every screen |
+| FS1 | 3.1 reminders, 3.2 admin, 3.3 security tests, 3.4 online check: database and job |
+| FS2 | 3.1 admin pages, 3.2 every screen, 3.3 online check box |
 | FS3 | 3.1 reminders, 3.2 mistakes people make |
 | AI1, AI2 | 3.1 fixes and results |
+| AI2 | 3.3 online check |
+
+**Online check:** start only when the full path of Stage 1 works online and Jev's advice shows in the portal. AI2 3.3 and FS1 3.4 can be built at the same time, then FS2 3.3.
 
 **6 January, 20:00: no new features.** Only fixes after this.
 
 ## Leave out first if time is short
-1. "Write a draft" (AI2 3.2)
-2. Dashboard, staff page and archive
-3. Reminders, except the end of an offer
-4. Advice. The main flow works without it
+1. Online check (AI2 3.3, FS1 3.4, FS2 3.3)
+2. "Write a draft" (AI2 3.2)
+3. Dashboard, staff page and archive
+4. Reminders, except the end of an offer
+5. Advice. The main flow works without it
 
 Never leave out: Confirm, the budget check, the staff sign-in check, and the name on each decision.
 

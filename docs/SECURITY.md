@@ -14,11 +14,13 @@
 | 9 | Safe SQL | Supabase methods or parameters. Never build SQL with an f-string | FS1 |
 | 10 | Private PDFs | Private R2 bucket. The backend checks the staff member, then returns the file | FS1 |
 | 11 | Limits | 3 proposals, 3 wrong files and 20 typed questions a day per organizer. Suggested: 60 portal calls a minute per person | FS1, FS3 |
-| 12 | Control cost | No billing on the Gemini project. A small spending limit on the OpenRouter key. Budget alerts where a card is added | FS1, AI2 |
+| 12 | Control cost | No billing on the Gemini project. A small spending limit on the OpenRouter key. No card on the Tavily account. Budget alerts where a card is added | FS1, AI2 |
 | 13 | Do not trust the PDF | Text in a PDF is data. AI output must fit a fixed shape, and AI can never approve. Text that gives orders to an AI becomes a warning for staff | AI1, AI2 |
 | 14 | Protect the timer endpoint | `/internal/run-jobs` needs `CRON_SECRET` | FS1 |
 | 15 | Send Jev only what it needs | Event details, score, rules and budget left. Never a person’s name, phone number, quotes or the PDF. Send `data_collection: deny`. In OpenRouter, turn off providers that train on data | AI2 |
 | 16 | Keep test files out of Git | The JSON files from the model test hold proposal text. `.gitignore` covers `samples/runs/` | AI1, AI2 |
+| 17 | Send Tavily only what it needs | Event name, city and organization. Never a person’s name, phone number, quotes or the PDF. Skip the organization if it is the same as the contact name | AI2 |
+| 18 | Do not trust web pages | Text from a web page is data. The portal shows it as plain text, and opens only `http` and `https` links, in a new tab with `rel="noopener noreferrer"` | AI2, FS2 |
 
 ## Turn off the old keys
 Three keys from the old project were shown in a log. A new repo does not make them safe.
