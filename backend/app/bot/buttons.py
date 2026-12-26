@@ -12,6 +12,12 @@ DRAFT_CONFIRM_PREFIX = "draft:confirm:"
 DRAFT_EDIT_PREFIX = "draft:edit:"
 EDIT_FIELD_PREFIX = "edit:field:"
 EDIT_PKG_PREFIX = "edit:pkg:"
+DRAFT_EDIT_BACK = "draft:edit_back"
+
+QUEUE_NEXT = "queue:next"
+QUEUE_REPLACE = "queue:replace"
+QUEUE_CANCEL = "queue:cancel"
+QUEUE_START = "queue:start"
 
 OFFER_ACCEPT_PREFIX = "offer:accept:"
 OFFER_COUNTER_PREFIX = "offer:counter:"
@@ -33,8 +39,13 @@ LABEL_MINE = "📋 My proposals"
 LABEL_ASK = "💭 Ask a question"
 LABEL_UPLOAD_ANOTHER = "📄 Upload another file"
 LABEL_BACK_TO_MENU = "↩️ Back to menu"
+LABEL_BACK = "↩️ Back"
 LABEL_CONFIRM = "✅ Confirm"
 LABEL_EDIT = "✏️ Edit"
+LABEL_DO_NEXT = "Yes, do it next"
+LABEL_REPLACE = "No, replace the first one"
+LABEL_CANCEL = "Cancel"
+LABEL_LATER = "Later"
 
 LABEL_OFFER_ACCEPT = "✅ Accept"
 LABEL_OFFER_COUNTER = "💬 Counter"
@@ -62,16 +73,45 @@ def menu_keyboard(
     has_proposals: bool,
     *,
     has_open_draft: bool = False,
+    next_file: dict[str, Any] | None = None,
+    queued_count: int = 0,
 ) -> list[list[dict[str, str]]]:
     """Build the main menu inline keyboard."""
     rows: list[list[dict[str, str]]] = []
     if has_open_draft:
         rows.append([{"text": LABEL_CONTINUE, "callback_data": DRAFT_CONTINUE}])
+    elif next_file is not None and queued_count > 0:
+        rows.append([{"text": next_file_button_label(str(next_file.get("file_name") or "proposal.pdf"), queued_count), "callback_data": QUEUE_START}])
     rows.append([{"text": LABEL_SEND, "callback_data": MENU_SEND}])
     if has_proposals:
         rows.append([{"text": LABEL_MINE, "callback_data": MENU_MINE}])
     rows.append([{"text": LABEL_ASK, "callback_data": MENU_ASK}])
     return rows
+
+
+def next_file_button_label(file_name: str, count_left: int) -> str:
+    """Shorten long file names to at most 30 characters."""
+    clean = file_name.strip() or "proposal.pdf"
+    if len(clean) > 30:
+        clean = clean[:29] + "…"
+    return f"▶️ Next: {clean} ({count_left} left)"
+
+
+def next_file_keyboard(file_name: str, count_left: int) -> list[list[dict[str, str]]]:
+    """Buttons shown when more PDFs are waiting in line."""
+    return [
+        [{"text": next_file_button_label(file_name, count_left), "callback_data": QUEUE_START}],
+        [{"text": LABEL_LATER, "callback_data": MENU_HOME}],
+    ]
+
+
+def another_proposal_keyboard() -> list[list[dict[str, str]]]:
+    """Buttons shown when a single PDF arrives while a proposal draft is open."""
+    return [
+        [{"text": LABEL_DO_NEXT, "callback_data": QUEUE_NEXT}],
+        [{"text": LABEL_REPLACE, "callback_data": QUEUE_REPLACE}],
+        [{"text": LABEL_CANCEL, "callback_data": QUEUE_CANCEL}],
+    ]
 
 
 def back_to_menu_keyboard() -> list[list[dict[str, str]]]:
@@ -126,6 +166,7 @@ def edit_fields_keyboard(packages: list[dict[str, Any]]) -> list[list[dict[str, 
         rows.append(
             [{"text": LABEL_EDIT_SUPPORT, "callback_data": f"{EDIT_FIELD_PREFIX}support"}]
         )
+    rows.append([{"text": LABEL_BACK, "callback_data": DRAFT_EDIT_BACK}])
     return rows
 
 
@@ -211,4 +252,5 @@ def which_event_keyboard(requests: list[dict[str, Any]]) -> list[list[dict[str, 
         for req in requests
     ]
     rows.append([{"text": LABEL_SOMETHING_ELSE, "callback_data": ASK_REQ_OTHER}])
+    rows.append([{"text": LABEL_BACK_TO_MENU, "callback_data": MENU_HOME}])
     return rows
