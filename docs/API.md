@@ -25,6 +25,8 @@ Portal calls send `Authorization: Bearer <Supabase token>`. The server checks th
 | `POST /conversations/{organizer_id}/messages` | `{ "body": "...", "reply_to": 12 }` | |
 | `GET /budget`, `GET /scoring` | | Everyone on the team can see these |
 
+`GET /scoring` answers with `version`, `audience_fit`, `mobility_demand`, `measurable_value`, `brand_visibility`, `min_weeks`, `min_people`, `reach_percent`, `cities`, `event_types` and `low_score_below`.
+
 ## Admin only
 | Call | Notes |
 |---|---|
