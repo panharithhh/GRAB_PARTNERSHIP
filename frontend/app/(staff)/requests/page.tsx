@@ -1,5 +1,5 @@
-import { NotBuilt } from "@/components/NotBuilt";
+import { RequestsPage } from "@/components/RequestsPage";
 
 export default function Page() {
-  return <NotBuilt title="Requests" cases="4.2, 4.3, 9.1 to 9.3" />;
+  return <RequestsPage />;
 }

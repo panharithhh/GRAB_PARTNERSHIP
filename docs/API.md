@@ -25,6 +25,8 @@ Portal calls send `Authorization: Bearer <Supabase token>`. The server checks th
 | `POST /conversations/{organizer_id}/messages` | `{ "body": "...", "reply_to": 12 }` | |
 | `GET /budget`, `GET /scoring` | | Everyone on the team can see these |
 
+`GET /scoring` answers with `version`, `audience_fit`, `mobility_demand`, `measurable_value`, `brand_visibility`, `min_weeks`, `min_people`, `reach_percent`, `cities`, `event_types` and `low_score_below`.
+
 ## Admin only
 | Call | Notes |
 |---|---|
@@ -34,6 +36,15 @@ Portal calls send `Authorization: Bearer <Supabase token>`. The server checks th
 | `GET /admin/bot-questions` | Questions without an answer |
 | `GET, POST, PATCH /admin/staff` | Invite, change role, turn off |
 | `GET /admin/dashboard` | |
+
+Admin bodies use the database column names. `PUT` needs every field.
+
+| Call | Body |
+|---|---|
+| `PUT /admin/scoring` | `audience_fit`, `mobility_demand`, `measurable_value`, `brand_visibility`, `min_weeks`, `min_people`, `reach_percent`, `cities`, `event_types` |
+| `PUT /admin/settings` | `monthly_budget`, `max_proposals_per_day`, `max_wrong_files_per_day`, `offer_days`, `quiet_hours`, `contact_days`, `group_alerts` |
+| `POST /admin/bot-answers`, `PUT /admin/bot-answers/{id}` | `question`, `answer`, `other_words`, `show_as_button`, `position`. The same question twice gives 409 `already_exists` |
+| `PATCH /admin/staff/{user_id}` | `role` or `disabled`. An admin cannot turn off or demote themselves (409 `move_not_allowed`) |
 
 ## Machines
 | Call | Protected by |
