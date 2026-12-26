@@ -49,7 +49,7 @@ Read AGENTS.md first. Write a small script in samples/ that reads every sample a
 
 ### 2.1 Match a question
 ```
-Read AGENTS.md first. Read docs/BOT-MESSAGES.md. Build match_question.py: send only the question and the saved answers to Gemini. It returns the ids of the answers that fit, or one label: unknown, offer, decision, other_grab, off_topic or about_bot. It never writes an answer. If Gemini fails, return unknown. Test it with 30 questions.
+Read AGENTS.md first. Read docs/BOT-MESSAGES.md. Build match_question.py: send only the question and the saved answers to Gemini. It returns the ids of the answers that fit, or one label: unknown, offer, decision, other_grab, off_topic or about_bot. It never writes an answer. The function is match_question(question, answers) and returns {"label": "...", "answer_ids": [...]}. The label is answered, partly (only one part has an answer), unknown, offer, decision, other_grab, off_topic or about_bot. Stop after 8 seconds and return unknown. If Gemini fails, return unknown. Test it with 30 questions.
 ```
 | | |
 |---|---|

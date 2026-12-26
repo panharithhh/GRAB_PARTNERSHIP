@@ -33,3 +33,20 @@ def send_event_alert(template: str, request_id: str) -> None:
 def group_alert(request_id: str) -> None:
     """Alert the staff group about a newly scored proposal request."""
     send_event_alert(messages.GROUP_NEW, request_id)
+
+
+def send_question_alert(contact_name: str | None, org_name: str | None) -> None:
+    """Alert the staff group about a new question waiting in the chat."""
+    cfg = settings()
+    if cfg.telegram_staff_group_id == 0:
+        return
+    if not store.get_delivery_settings()["group_alerts"]:
+        return
+
+    url = f"{cfg.frontend_url.rstrip('/')}/chat"
+    text = messages.GROUP_QUESTION.format(
+        name=contact_name or "Organizer",
+        organization=org_name or "",
+        url=url,
+    )
+    telegram.send_message(cfg.telegram_staff_group_id, text)

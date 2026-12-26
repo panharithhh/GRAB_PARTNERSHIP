@@ -56,6 +56,15 @@ class FakeQuery:
         self._filters.append((column, value))
         return self
 
+    def order(self, column: str, desc: bool = False) -> "FakeQuery":
+        validate_column(self.table, column)
+        return self
+
+    def is_(self, column: str, _value: object) -> "FakeQuery":
+        validate_column(self.table, column)
+        self._filters.append((column, None))
+        return self
+
     def limit(self, count: int) -> "FakeQuery":
         self._limit = count
         return self
@@ -410,7 +419,7 @@ def test_failed_send_marks_message_delivery_failed(env):
 def test_my_proposals_and_ask_question_placeholders_return_menu(env):
     db, tg = env
     handlers.handle(_btn_update(101, buttons.MENU_MINE, cb_id="cb-mine"))
-    assert tg.sent[-1]["text"] == messages.MENU
+    assert tg.sent[-1]["text"] == messages.NO_PROPOSALS
 
     handlers.handle(_btn_update(101, buttons.MENU_ASK, cb_id="cb-ask"))
-    assert tg.sent[-1]["text"] == messages.MENU
+    assert tg.sent[-1]["text"] == messages.ASK_WHAT

@@ -279,6 +279,166 @@ def has_proposals(organizer_id: str) -> bool:
     return bool(rows)
 
 
+def list_requests_for_organizer(organizer_id: str) -> list[dict[str, Any]]:
+    """Fetch an organizer's requests for My proposals (never score or staff name)."""
+    return (
+        db()
+        .table("requests")
+        .select("id,name,status,end_reason,submitted_at")
+        .eq("organizer_id", organizer_id)
+        .order("submitted_at", desc=True)
+        .execute()
+        .data
+    )
+
+
+def list_open_or_approved_requests(organizer_id: str) -> list[dict[str, Any]]:
+    """Return open or approved requests owned by this organizer."""
+    active_statuses = ["submitted", "info", "offered", "in_discussion", "expired", "approved"]
+    return (
+        db()
+        .table("requests")
+        .select("id,name,status")
+        .eq("organizer_id", organizer_id)
+        .in_("status", active_statuses)
+        .order("submitted_at", desc=True)
+        .execute()
+        .data
+    )
+
+
+def list_bot_answers() -> list[dict[str, Any]]:
+    """Return active saved bot answers ordered by position then id."""
+    return (
+        db()
+        .table("bot_answers")
+        .select("id,question,answer,other_words,show_as_button,position")
+        .is_("removed_at", "null")
+        .order("position")
+        .order("id")
+        .execute()
+        .data
+    )
+
+
+def get_bot_answer(answer_id: int) -> dict[str, Any] | None:
+    """Return one active bot_answers row by id."""
+    rows = (
+        db()
+        .table("bot_answers")
+        .select("id,question,answer,other_words,show_as_button,position")
+        .eq("id", answer_id)
+        .is_("removed_at", "null")
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def questions_today(organizer_id: str) -> int:
+    """Count bot_questions rows for this organizer today in Cambodia time."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Asia/Phnom_Penh")
+    start_of_day = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+    rows = (
+        db()
+        .table("bot_questions")
+        .select("id")
+        .eq("organizer_id", organizer_id)
+        .gte("created_at", start_of_day)
+        .execute()
+        .data
+    )
+    return len(rows)
+
+
+def save_bot_question(
+    *,
+    organizer_id: str,
+    question: str,
+    result: str,
+    answer_ids: list[int] | None = None,
+    sent_to_staff: bool = False,
+) -> dict[str, Any]:
+    """Insert a row in bot_questions and return it."""
+    row = {
+        "organizer_id": organizer_id,
+        "question": question,
+        "result": result,
+        "answer_ids": list(answer_ids or []),
+        "sent_to_staff": sent_to_staff,
+    }
+    return db().table("bot_questions").insert(row).execute().data[0]
+
+
+def mark_bot_question_sent(bot_question_id: int, organizer_id: str) -> None:
+    """Mark a bot_questions row owned by this organizer as sent_to_staff."""
+    (
+        db()
+        .table("bot_questions")
+        .update({"sent_to_staff": True})
+        .eq("id", bot_question_id)
+        .eq("organizer_id", organizer_id)
+        .execute()
+    )
+
+
+def get_message_by_id(message_id: int) -> dict[str, Any] | None:
+    """Fetch ownership and state fields for one message row."""
+    rows = (
+        db()
+        .table("messages")
+        .select("id,organizer_id,sender,request_id,needs_reply,handled_at")
+        .eq("id", message_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def claim_message_for_staff(
+    message_id: int,
+    organizer_id: str,
+    *,
+    request_id: str | None = None,
+) -> bool:
+    """Atomically flip needs_reply from false to true on this organizer's message."""
+    payload: dict[str, Any] = {"needs_reply": True}
+    if request_id is not None:
+        payload["request_id"] = request_id
+    rows = (
+        db()
+        .table("messages")
+        .update(payload)
+        .eq("id", message_id)
+        .eq("organizer_id", organizer_id)
+        .eq("needs_reply", False)
+        .execute()
+        .data
+    )
+    return bool(rows)
+
+
+def has_waiting_staff_message(organizer_id: str) -> bool:
+    """True if this organizer already has an unhandled message waiting for staff."""
+    rows = (
+        db()
+        .table("messages")
+        .select("id")
+        .eq("organizer_id", organizer_id)
+        .eq("needs_reply", True)
+        .is_("handled_at", "null")
+        .limit(1)
+        .execute()
+        .data
+    )
+    return bool(rows)
+
+
 def get_request_event(event_id: int) -> dict[str, Any] | None:
     """Fetch one row from request_events by id."""
     rows = (

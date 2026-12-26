@@ -7,7 +7,7 @@ import datetime
 import logging
 from typing import Any, Callable
 
-from app.bot import buttons, messages, parse_answers, store
+from app.bot import buttons, faq_flow, messages, parse_answers, store
 from app.services import supabase, telegram
 from app.services.telegram import TelegramError
 
@@ -341,7 +341,8 @@ def handle_draft_text(
     data = conversation.get("data") if isinstance(conversation.get("data"), dict) else {}
 
     if parse_answers.is_question(text):
-        # TODO FS3 2.2: answer the organizer's question before repeating the step.
+        if step == "draft_missing":
+            faq_flow.handle_draft_question(organizer_id, chat_id, text, send_fn)
         repeat_current_step(organizer_id, chat_id, draft, conversation, send_fn)
         return
 

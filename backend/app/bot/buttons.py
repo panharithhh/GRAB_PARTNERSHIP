@@ -21,6 +21,11 @@ OFFER_KEEP_PREFIX = "offer:keep:"
 COUNTER_CONFIRM_PREFIX = "counter:ok:"
 COUNTER_EDIT_PREFIX = "counter:edit:"
 INFO_ANSWER_PREFIX = "info:answer:"
+FAQ_ANSWER_PREFIX = "faq:ans:"
+ASK_GRAB = "ask:grab"
+ASK_GRAB_PREFIX = "ask:grab:"
+ASK_REQ_PREFIX = "ask:req:"
+ASK_REQ_OTHER = "ask:req:other"
 
 LABEL_CONTINUE = "▶️ Continue my proposal"
 LABEL_SEND = "📄 Send a proposal"
@@ -38,6 +43,9 @@ LABEL_SUGGEST_CHANGE = "💬 Suggest a change"
 LABEL_KEEP_OFFER = "↩️ Keep the offer"
 LABEL_YES_DECLINE = "❌ Yes, decline"
 LABEL_ANSWER = "✍️ Answer"
+LABEL_ASK_ANOTHER = "💭 Ask another"
+LABEL_ASK_GRAB = "💬 Ask Grab"
+LABEL_SOMETHING_ELSE = "Something else"
 
 EDIT_FIELD_LABELS: tuple[tuple[str, str], ...] = (
     ("name", "Event name"),
@@ -147,3 +155,47 @@ def counter_check_keyboard(offer_id: str) -> list[list[dict[str, str]]]:
 def answer_keyboard(info_id: int) -> list[list[dict[str, str]]]:
     """Answer button attached to a staff question."""
     return [[{"text": LABEL_ANSWER, "callback_data": f"{INFO_ANSWER_PREFIX}{info_id}"}]]
+
+
+def faq_keyboard(answers: list[dict[str, Any]]) -> list[list[dict[str, str]]]:
+    """One button for each common bot_answers row, plus Back to menu."""
+    rows: list[list[dict[str, str]]] = [
+        [{"text": str(row["question"]), "callback_data": f"{FAQ_ANSWER_PREFIX}{row['id']}"}]
+        for row in answers
+    ]
+    rows.append([{"text": LABEL_BACK_TO_MENU, "callback_data": MENU_HOME}])
+    return rows
+
+
+def after_faq_keyboard() -> list[list[dict[str, str]]]:
+    """Buttons shown after a saved FAQ answer."""
+    return [
+        [{"text": LABEL_ASK_ANOTHER, "callback_data": MENU_ASK}],
+        [{"text": LABEL_ASK_GRAB, "callback_data": ASK_GRAB}],
+        [{"text": LABEL_BACK_TO_MENU, "callback_data": MENU_HOME}],
+    ]
+
+
+def ask_grab_keyboard(
+    bot_question_id: int | None = None,
+    message_id: int | None = None,
+) -> list[list[dict[str, str]]]:
+    """Ask Grab button (optionally carrying bot_question_id and message_id) plus Back to menu."""
+    if bot_question_id is not None and message_id is not None:
+        callback = f"{ASK_GRAB_PREFIX}{bot_question_id}:{message_id}"
+    else:
+        callback = ASK_GRAB
+    return [
+        [{"text": LABEL_ASK_GRAB, "callback_data": callback}],
+        [{"text": LABEL_BACK_TO_MENU, "callback_data": MENU_HOME}],
+    ]
+
+
+def which_event_keyboard(requests: list[dict[str, Any]]) -> list[list[dict[str, str]]]:
+    """Buttons to pick which open or approved request a question is about."""
+    rows: list[list[dict[str, str]]] = [
+        [{"text": str(req["name"]), "callback_data": f"{ASK_REQ_PREFIX}{req['id']}"}]
+        for req in requests
+    ]
+    rows.append([{"text": LABEL_SOMETHING_ELSE, "callback_data": ASK_REQ_OTHER}])
+    return rows
