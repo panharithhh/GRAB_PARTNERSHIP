@@ -1,0 +1,27 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "National Student Debate Finals 2027",
+  "type": "University",
+  "city": "Battambang",
+  "date": "2027-03-27",
+  "venue": "Battambang University Auditorium",
+  "people": 1250,
+  "support_amount": 0.0,
+  "support_note": "2,500 ride codes, $4 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "high_school_students",
+    "ages": [],
+    "parking": "easy",
+    "reach_estimate": 4000,
+    "rides_estimate": 300,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

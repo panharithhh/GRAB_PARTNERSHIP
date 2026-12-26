@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Home and Living Expo 2027",
+  "type": "Exhibition",
+  "city": "Phnom Penh",
+  "date": "2027-01-10",
+  "venue": "Mekong Exhibition Hall",
+  "people": 3500,
+  "support_amount": 0.0,
+  "support_note": "300 ride codes, $2 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "families",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 9000,
+    "rides_estimate": 450,
+    "visibility": [
+      "booth",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

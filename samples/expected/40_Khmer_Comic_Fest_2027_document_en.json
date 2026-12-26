@@ -1,0 +1,24 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Khmer Comic Fest 2027",
+  "type": "Festival",
+  "city": "Phnom Penh",
+  "date": "2027-03-21",
+  "venue": "Story House",
+  "people": 350,
+  "support_amount": 0.0,
+  "support_note": "1,000 ride codes, $4 off each",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [],
+    "parking": "easy",
+    "reach_estimate": 2000,
+    "rides_estimate": null,
+    "visibility": [
+      "logo"
+    ]
+  }
+}

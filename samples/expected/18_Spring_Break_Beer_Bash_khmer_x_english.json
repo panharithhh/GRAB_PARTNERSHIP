@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Spring Break Beer Bash",
+  "type": "Other",
+  "city": "Phnom Penh",
+  "date": "2027-03-27",
+  "venue": "Riverside warehouse, Chroy Changvar",
+  "people": 2000,
+  "support_amount": 0.0,
+  "support_note": "500 ride codes, $2 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 6000,
+    "rides_estimate": 700,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

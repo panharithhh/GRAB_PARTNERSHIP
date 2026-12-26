@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Kep Kite and Sea Festival 2027",
+  "type": "Festival",
+  "city": "Kep",
+  "date": "2027-04-17",
+  "venue": "Kep Beach",
+  "people": 7000,
+  "support_amount": null,
+  "support_note": "Cash, but no amount",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "families",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 20000,
+    "rides_estimate": 600,
+    "visibility": [
+      "booth",
+      "logo"
+    ]
+  }
+}

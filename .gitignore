@@ -10,6 +10,11 @@ node_modules/
 .DS_Store
 # Never commit proposals
 *.pdf
+# except the made-up test set. Real events stay on your computer
+!samples/proposals/**/*.pdf
+samples/proposals/real_events/
+samples/proposals/*.zip
+samples/expected/R*
 next-env.d.ts
 *.tsbuildinfo
 /frontend/out/

@@ -1,0 +1,28 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "RUPP Career and Internship Fair 2027",
+  "type": "University",
+  "city": "Phnom Penh",
+  "date": "2027-02-27",
+  "venue": "Royal University of Phnom Penh, Campus 1 Conference Hall",
+  "people": 1800,
+  "support_amount": 0.0,
+  "support_note": "400 ride codes, $1.50 off each",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [
+      "15_24"
+    ],
+    "parking": "hard",
+    "reach_estimate": 4000,
+    "rides_estimate": 500,
+    "visibility": [
+      "booth",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

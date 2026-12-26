@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Angkor Model Assembly 2027",
+  "type": "Conference",
+  "city": "Phnom Penh",
+  "date": null,
+  "venue": "National Institute Hall",
+  "people": 1100,
+  "support_amount": 0.0,
+  "support_note": "200 ride codes, $1.50 off each",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "high_school_students",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 3000,
+    "rides_estimate": null,
+    "visibility": [
+      "stage",
+      "logo"
+    ]
+  }
+}

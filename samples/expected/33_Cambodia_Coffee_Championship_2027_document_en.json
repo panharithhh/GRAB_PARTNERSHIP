@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Cambodia Coffee Championship 2027",
+  "type": "Exhibition",
+  "city": "Phnom Penh",
+  "date": "2027-04-03",
+  "venue": "The Factory Hall",
+  "people": null,
+  "support_amount": 0.0,
+  "support_note": "3,000 ride codes, $5 off each",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": null,
+    "reach_estimate": 35000,
+    "rides_estimate": null,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Cambodia Startup Summit 2027",
+  "type": "Conference",
+  "city": "Phnom Penh",
+  "date": "2027-03-10",
+  "venue": "Sokha Phnom Penh Hotel, Chroy Changvar",
+  "people": 1500,
+  "support_amount": 300.0,
+  "support_note": "3,000 ride codes, $5 off each, an app banner and a $300 booth fee",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "business_owners",
+    "ages": [],
+    "parking": null,
+    "reach_estimate": 6000,
+    "rides_estimate": 600,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

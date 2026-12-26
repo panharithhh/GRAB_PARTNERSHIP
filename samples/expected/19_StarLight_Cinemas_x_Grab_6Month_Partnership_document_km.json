@@ -1,0 +1,22 @@
+{
+  "is_proposal": true,
+  "is_single_event": false,
+  "name": "StarLight Cinemas x Grab 6-Month Partnership",
+  "type": "Other",
+  "city": null,
+  "date": null,
+  "venue": null,
+  "people": null,
+  "support_amount": null,
+  "support_note": "Ride codes, GrabFood placement and a lower commission",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": null,
+    "ages": [],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": []
+  }
+}

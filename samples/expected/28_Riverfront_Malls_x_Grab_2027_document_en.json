@@ -1,0 +1,22 @@
+{
+  "is_proposal": true,
+  "is_single_event": false,
+  "name": "Riverfront Malls x Grab 2027",
+  "type": "Other",
+  "city": "Phnom Penh",
+  "date": null,
+  "venue": null,
+  "people": null,
+  "support_amount": null,
+  "support_note": "40% off rides, up to KHR 6,000 a ride, with 2,000 codes in each of 4 campaigns",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": null,
+    "ages": [],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": []
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Phnom Penh Night Run 2027",
+  "type": "Sports",
+  "city": "Phnom Penh",
+  "date": "2027-03-06",
+  "venue": "Morodok Techo National Stadium, outer ring road",
+  "people": 3200,
+  "support_amount": 0.0,
+  "support_note": "600 ride codes, $2 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "working_professionals",
+    "ages": [
+      "15_24",
+      "25_44",
+      "45_plus"
+    ],
+    "parking": "limited",
+    "reach_estimate": 9000,
+    "rides_estimate": 900,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

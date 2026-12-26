@@ -1,0 +1,30 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Mekong Lights Music Festival 2027",
+  "type": "Festival",
+  "city": "Phnom Penh",
+  "date": "2027-04-10",
+  "venue": "Riverside Field, Koh Pich",
+  "people": 15000,
+  "support_amount": 40000.0,
+  "support_note": "Cash, as main sponsor",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [
+      "15_24",
+      "25_44"
+    ],
+    "parking": "hard",
+    "reach_estimate": 80000,
+    "rides_estimate": 4000,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

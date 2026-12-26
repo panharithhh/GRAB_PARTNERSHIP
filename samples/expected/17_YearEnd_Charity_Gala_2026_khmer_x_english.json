@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Year-End Charity Gala 2026",
+  "type": "Community",
+  "city": "Phnom Penh",
+  "date": "2026-11-30",
+  "venue": "Raffles Hotel Le Royal",
+  "people": 400,
+  "support_amount": 0.0,
+  "support_note": "100 ride codes, $3 off each",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "business_owners",
+    "ages": [],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": [
+      "stage",
+      "pickup_point"
+    ]
+  }
+}

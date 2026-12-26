@@ -1,6 +1,6 @@
 # Sample proposals
 
-Made-up PDFs only, about 20. PDFs are not saved in Git, so keep them in the team drive.
+Made-up PDFs only. The made-up test set is in `proposals/`, with the answers in `expected/`. See `proposals/READ_ME.txt`. Files about real events are never saved in Git, and PDFs anywhere else are blocked.
 
 **Never use a real proposal**, also not Chip Mong, SSEAYP or YFE, unless the owner gave permission.
 

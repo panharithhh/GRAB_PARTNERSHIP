@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Prey Veng Rice Harvest Fair 2027",
+  "type": "Exhibition",
+  "city": "Prey Veng",
+  "date": "2027-02-27",
+  "venue": "Provincial Sports Field",
+  "people": 2600,
+  "support_amount": 800.0,
+  "support_note": "Cash",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "community_groups",
+    "ages": [],
+    "parking": "easy",
+    "reach_estimate": 5000,
+    "rides_estimate": 150,
+    "visibility": [
+      "booth",
+      "logo"
+    ]
+  }
+}

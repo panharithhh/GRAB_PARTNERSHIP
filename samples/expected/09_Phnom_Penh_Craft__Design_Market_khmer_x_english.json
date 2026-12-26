@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Phnom Penh Craft and Design Market",
+  "type": "Market",
+  "city": "Phnom Penh",
+  "date": null,
+  "venue": "Factory Phnom Penh",
+  "people": 1200,
+  "support_amount": 0.0,
+  "support_note": "200 ride codes, $2 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "working_professionals",
+    "ages": [],
+    "parking": "easy",
+    "reach_estimate": 3000,
+    "rides_estimate": null,
+    "visibility": [
+      "booth",
+      "logo"
+    ]
+  }
+}

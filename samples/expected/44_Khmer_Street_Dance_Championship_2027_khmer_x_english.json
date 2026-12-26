@@ -1,0 +1,48 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Khmer Street Dance Championship 2027",
+  "type": "Festival",
+  "city": "Phnom Penh",
+  "date": "2027-04-03",
+  "venue": "City Youth Arena, Toul Kork",
+  "people": 3200,
+  "support_amount": null,
+  "support_note": "One package",
+  "packages": [
+    {
+      "id": 1,
+      "name": "Gold",
+      "amount": 6000.0,
+      "includes": "Free booth, name on stage, logo on banners, pickup point signs"
+    },
+    {
+      "id": 2,
+      "name": "Silver",
+      "amount": 3000.0,
+      "includes": "Free booth, logo on banners"
+    },
+    {
+      "id": 3,
+      "name": "Bronze",
+      "amount": 1000.0,
+      "includes": "Logo on banners"
+    }
+  ],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [
+      "15_24"
+    ],
+    "parking": "limited",
+    "reach_estimate": 20000,
+    "rides_estimate": 800,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

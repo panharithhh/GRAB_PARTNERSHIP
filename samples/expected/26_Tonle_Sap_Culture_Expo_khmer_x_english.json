@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Tonle Sap Culture Expo",
+  "type": "Exhibition",
+  "city": "Siem Reap",
+  "date": null,
+  "venue": "Siem Reap Provincial Hall",
+  "people": null,
+  "support_amount": 0.0,
+  "support_note": "300 ride codes, $2 off each",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": [
+      "booth",
+      "logo"
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "ITC Inter-University Sports Day",
+  "type": "Sports",
+  "city": "Phnom Penh",
+  "date": "2027-03-13",
+  "venue": "Institute of Technology of Cambodia sports field",
+  "people": null,
+  "support_amount": null,
+  "support_note": "",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": [
+      "stage",
+      "logo"
+    ]
+  }
+}

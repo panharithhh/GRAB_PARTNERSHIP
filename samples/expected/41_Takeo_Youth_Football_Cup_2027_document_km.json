@@ -1,0 +1,28 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Takeo Youth Football Cup 2027",
+  "type": "Sports",
+  "city": "Takeo",
+  "date": "2027-03-20",
+  "venue": "Takeo Provincial Stadium",
+  "people": 2400,
+  "support_amount": 1500.0,
+  "support_note": "Cash",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "high_school_students",
+    "ages": [
+      "15_24"
+    ],
+    "parking": "limited",
+    "reach_estimate": 6000,
+    "rides_estimate": 300,
+    "visibility": [
+      "booth",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}
