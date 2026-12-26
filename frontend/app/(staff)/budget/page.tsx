@@ -1,5 +1,5 @@
-import { NotBuilt } from "@/components/NotBuilt";
+import { BudgetPage } from "@/components/BudgetPage";
 
 export default function Page() {
-  return <NotBuilt title="Budget" cases="8.5, 9.4, 9.5" />;
+  return <BudgetPage />;
 }

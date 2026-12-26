@@ -1,5 +1,5 @@
-import { NotBuilt } from "@/components/NotBuilt";
+import { ScoringPage } from "@/components/ScoringPage";
 
 export default function Page() {
-  return <NotBuilt title="Scoring" cases="8.2, 8.10, 8.11" />;
+  return <ScoringPage />;
 }
