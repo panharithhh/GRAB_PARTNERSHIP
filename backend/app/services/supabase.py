@@ -199,6 +199,11 @@ def claim_job(job: dict) -> bool:
     return bool(db().table("processing_jobs").update(row).eq("id", job["id"]).eq("state", "waiting").execute().data)
 
 
+def postpone_job(job_id: int, tries: int, run_after: str) -> None:
+    """Back to waiting without counting a try."""
+    db().table("processing_jobs").update({"state": "waiting", "tries": tries, "run_after": run_after}).eq("id", job_id).execute()
+
+
 def finish_job(job_id: int) -> None:
     db().table("processing_jobs").update({"state": "done", "error": None}).eq("id", job_id).execute()
 
@@ -241,7 +246,7 @@ def save_score(request_id: str, values: dict) -> None:
 
 
 def get_message(message_id: int) -> dict | None:
-    rows = db().table("messages").select("id,organizer_id,offer_id,body,delivery").eq("id", message_id).limit(1).execute().data
+    rows = db().table("messages").select("id,organizer_id,offer_id,sender,body,delivery,created_at").eq("id", message_id).limit(1).execute().data
     return rows[0] if rows else None
 
 

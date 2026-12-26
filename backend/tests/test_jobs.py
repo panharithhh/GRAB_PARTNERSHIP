@@ -1,4 +1,6 @@
 """The job runner and the score (test cases 4.3, 4.27, 10.7). No real services are called."""
+from datetime import datetime, timezone
+
 import pytest
 
 from app.services import jobs, supabase, telegram
@@ -77,12 +79,65 @@ def test_waiting_message_is_sent_once(db, monkeypatch):
     monkeypatch.setattr(telegram, "send_message", lambda chat, text: sent.append((chat, text)) or 99)
     monkeypatch.setattr(supabase, "offer_delivered", delivered.append)
     db.tables["organizers"] = [{"id": "o1", "tg_chat_id": 5}]
-    db.tables["messages"] = [{"id": 7, "organizer_id": "o1", "offer_id": "of1", "body": "Hello", "delivery": "waiting"}]
+    db.tables["messages"] = [{"id": 7, "organizer_id": "o1", "offer_id": "of1", "sender": "staff", "body": "Hello", "delivery": "waiting"}]
     db.tables["processing_jobs"] = [job(1, "send_message", {"message_id": 7})]
     jobs.run()
     jobs.send_message({"message_id": 7})
-    assert sent == [(5, "Hello")] and delivered == ["of1"]
+    assert sent == [(5, "Hello")] and set(delivered) == {"of1"}
     assert db.tables["messages"][0]["delivery"] == "sent"
+
+
+def message_db(db, **more):
+    db.tables["organizers"] = [{"id": "o1", "tg_chat_id": 5}]
+    db.tables["messages"] = [{"id": 7, "organizer_id": "o1", "offer_id": None, "sender": "bot", "body": "Hello",
+                              "delivery": "waiting", "created_at": LONG_AGO, **more}]
+    db.tables["processing_jobs"] = [job(1, "send_message", {"message_id": 7})]
+    return db.tables["processing_jobs"][0]
+
+
+def test_a_new_bot_reply_is_left_to_the_bot(db, monkeypatch):
+    sent = []
+    monkeypatch.setattr(telegram, "send_message", lambda chat, text: sent.append(text) or 99)
+    row = message_db(db, created_at=datetime.now(timezone.utc).isoformat())
+    jobs.run()
+    assert sent == [] and (row["state"], row["tries"]) == ("waiting", 0)
+    assert row["run_after"] > datetime.now(timezone.utc).isoformat()
+
+
+def test_an_old_unsent_bot_reply_is_sent(db, monkeypatch):
+    sent = []
+    monkeypatch.setattr(telegram, "send_message", lambda chat, text: sent.append(text) or 99)
+    message_db(db)
+    assert jobs.run() == 1 and sent == ["Hello"]
+
+
+def test_offer_date_is_saved_on_the_second_try(db, monkeypatch):
+    sent, saved = [], []
+
+    def offer_delivered(offer_id):
+        saved.append(offer_id)
+        if len(saved) == 1:
+            raise RuntimeError("database down")
+
+    monkeypatch.setattr(telegram, "send_message", lambda chat, text: sent.append(text) or 99)
+    monkeypatch.setattr(supabase, "offer_delivered", offer_delivered)
+    row = message_db(db, sender="staff", offer_id="of1")
+    jobs.run()
+    row["run_after"] = LONG_AGO
+    jobs.run()
+    assert sent == ["Hello"] and saved == ["of1", "of1"] and row["state"] == "done"
+
+
+def test_a_sent_message_is_never_marked_failed(db, monkeypatch):
+    def down(_):
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(supabase, "offer_delivered", down)
+    row = message_db(db, sender="staff", offer_id="of1", delivery="sent")
+    for _ in range(3):
+        row["run_after"] = LONG_AGO
+        jobs.run()
+    assert row["state"] == "failed" and db.tables["messages"][0]["delivery"] == "sent"
 
 
 def test_timer_endpoint_runs_the_jobs(db, monkeypatch):
