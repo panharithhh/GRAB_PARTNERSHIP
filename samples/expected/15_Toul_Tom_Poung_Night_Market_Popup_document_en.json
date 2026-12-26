@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Toul Tom Poung Night Market Pop-up",
+  "type": "Market",
+  "city": "Phnom Penh",
+  "date": "2027-02-19",
+  "venue": "Street 155, Toul Tom Poung",
+  "people": 800,
+  "support_amount": 0.0,
+  "support_note": "150 ride codes, $1.50 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": "hard",
+    "reach_estimate": 2000,
+    "rides_estimate": 200,
+    "visibility": [
+      "booth",
+      "logo"
+    ]
+  }
+}

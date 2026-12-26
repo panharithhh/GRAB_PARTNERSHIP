@@ -1,0 +1,29 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Women in Tech Career Fair 2027",
+  "type": "Exhibition",
+  "city": "Phnom Penh",
+  "date": "2027-03-08",
+  "venue": "Rose Convention Hall",
+  "people": 1100,
+  "support_amount": 0.0,
+  "support_note": "350 ride codes, $2 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [
+      "15_24",
+      "25_44"
+    ],
+    "parking": "limited",
+    "reach_estimate": 4500,
+    "rides_estimate": 480,
+    "visibility": [
+      "booth",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

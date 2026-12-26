@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Khmer New Year Street Fair, Sihanoukville",
+  "type": "Festival",
+  "city": "Sihanoukville",
+  "date": "2027-04-14",
+  "venue": "Independence Beach Road",
+  "people": 8000,
+  "support_amount": 0.0,
+  "support_note": "800 ride codes, $1.50 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 15000,
+    "rides_estimate": 1200,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

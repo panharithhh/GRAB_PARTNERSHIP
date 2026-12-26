@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "National Student Innovation Week 2027",
+  "type": "University",
+  "city": "Phnom Penh",
+  "date": "2027-03-17",
+  "venue": "Mekong Technology Campus, Toul Kork",
+  "people": 5000,
+  "support_amount": 5000.0,
+  "support_note": "Cash",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [
+      "15_24"
+    ],
+    "parking": "hard",
+    "reach_estimate": 12000,
+    "rides_estimate": 900,
+    "visibility": [
+      "logo"
+    ]
+  }
+}

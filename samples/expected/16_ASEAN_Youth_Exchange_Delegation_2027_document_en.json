@@ -1,0 +1,52 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "ASEAN Youth Exchange Delegation 2027",
+  "type": "Other",
+  "city": "Outside Cambodia",
+  "date": "2027-04-03",
+  "venue": null,
+  "people": 25,
+  "support_amount": null,
+  "support_note": "Cash packages for a trip abroad",
+  "packages": [
+    {
+      "id": 1,
+      "name": "Diamond",
+      "amount": 10000.0,
+      "includes": "Logo on T-shirts, logo in the profile book and video"
+    },
+    {
+      "id": 2,
+      "name": "Gold",
+      "amount": 5000.0,
+      "includes": "Logo in the profile book and video"
+    },
+    {
+      "id": 3,
+      "name": "Silver",
+      "amount": 2500.0,
+      "includes": "Logo in the profile book and video"
+    },
+    {
+      "id": 4,
+      "name": "Regular",
+      "amount": 1000.0,
+      "includes": "Logo in the profile book and video"
+    }
+  ],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "other",
+    "ages": [
+      "15_24",
+      "25_44"
+    ],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": [
+      "logo"
+    ]
+  }
+}

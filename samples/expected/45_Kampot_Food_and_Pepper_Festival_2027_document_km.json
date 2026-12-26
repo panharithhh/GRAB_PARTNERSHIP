@@ -1,0 +1,45 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Kampot Food and Pepper Festival 2027",
+  "type": "Festival",
+  "city": "Kampot",
+  "date": "2027-03-05",
+  "venue": "Kampot riverside road",
+  "people": 6000,
+  "support_amount": null,
+  "support_note": "One package",
+  "packages": [
+    {
+      "id": 1,
+      "name": "Gold",
+      "amount": 4000.0,
+      "includes": "Free booth, stage mention, logo on all banners"
+    },
+    {
+      "id": 2,
+      "name": "Silver",
+      "amount": 2000.0,
+      "includes": "Free booth, logo on all banners"
+    },
+    {
+      "id": 3,
+      "name": "Bronze",
+      "amount": null,
+      "includes": "Logo on all banners"
+    }
+  ],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 18000,
+    "rides_estimate": 700,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Neon Mekong Concert 2027",
+  "type": "Concert",
+  "city": "Phnom Penh",
+  "date": "2027-03-21",
+  "venue": "Koh Pich Concert Ground",
+  "people": 5000,
+  "support_amount": 500.0,
+  "support_note": "1,500 ride codes, $2 off each, an app banner and a $500 booth fee",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [
+      "15_24",
+      "25_44"
+    ],
+    "parking": "hard",
+    "reach_estimate": 12000,
+    "rides_estimate": 2000,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

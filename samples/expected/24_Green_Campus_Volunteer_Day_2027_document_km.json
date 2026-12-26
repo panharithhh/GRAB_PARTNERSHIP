@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Green Campus Volunteer Day 2027",
+  "type": "Community",
+  "city": "Phnom Penh",
+  "date": "2027-03-20",
+  "venue": "Olympic Stadium, Gate 2",
+  "people": 2300,
+  "support_amount": 0.0,
+  "support_note": "2,000 ride codes, $6 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 8000,
+    "rides_estimate": 900,
+    "visibility": [
+      "booth",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

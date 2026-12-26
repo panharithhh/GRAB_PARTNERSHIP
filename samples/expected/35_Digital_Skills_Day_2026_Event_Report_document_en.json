@@ -1,0 +1,22 @@
+{
+  "is_proposal": false,
+  "is_single_event": true,
+  "name": "Digital Skills Day 2026",
+  "type": "Community",
+  "city": "Phnom Penh",
+  "date": "2026-07-18",
+  "venue": "Innovation Hub",
+  "people": 95,
+  "support_amount": null,
+  "support_note": "",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": null,
+    "ages": [],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": []
+  }
+}

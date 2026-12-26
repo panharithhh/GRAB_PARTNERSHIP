@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Angkor Food and Music Festival 2027",
+  "type": "Festival",
+  "city": "Siem Reap",
+  "date": "2027-02-05",
+  "venue": "Siem Reap Royal Gardens",
+  "people": 12000,
+  "support_amount": 0.0,
+  "support_note": "1,000 ride codes, $1.50 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 20000,
+    "rides_estimate": 1500,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

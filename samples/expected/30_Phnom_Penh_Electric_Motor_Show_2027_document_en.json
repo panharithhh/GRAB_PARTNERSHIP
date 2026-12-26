@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Phnom Penh Electric Motor Show 2027",
+  "type": "Exhibition",
+  "city": "Phnom Penh",
+  "date": "2027-03-05",
+  "venue": "Diamond Hall, Koh Pich",
+  "people": 6500,
+  "support_amount": 0.0,
+  "support_note": "4,000 ride codes, $5 off each, and an app banner",
+  "packages": [],
+  "rival_app": "VroomGo",
+  "score_facts": {
+    "main_audience": "working_professionals",
+    "ages": [],
+    "parking": "easy",
+    "reach_estimate": 18000,
+    "rides_estimate": null,
+    "visibility": [
+      "booth",
+      "logo"
+    ]
+  }
+}

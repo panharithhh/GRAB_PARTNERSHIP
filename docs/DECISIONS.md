@@ -4,6 +4,7 @@ The newest is at the top. When something changes, add a new line. Do not edit ol
 
 | ID | Date | Decision | Why |
 |---|---|---|---|
+| D-60 | 26 Dec 2026 | The made-up test PDFs and their answers are saved in Git, in `samples/`. Real events are not | Everyone tests with the same files |
 | D-59 | 25 Dec 2026 | Portal forms use `react-hook-form`, `zod` and Next.js Server Actions, as written in `frontend/AGENTS.md` | FS2's choice for the portal |
 | D-58 | 25 Dec 2026 | An admin cannot turn off or demote their own account | So there is always at least one admin |
 | D-57 | 25 Dec 2026 | Testing: a model that is free on Vercel AI Gateway first (`VERCEL_AI`). If not, the free Gemini key for Gemini, and OpenRouter for Jev, Gemma and other small models. The deployed app uses only the Gemini key and OpenRouter. Completes D-23 and D-39 | The lowest cost while we test |

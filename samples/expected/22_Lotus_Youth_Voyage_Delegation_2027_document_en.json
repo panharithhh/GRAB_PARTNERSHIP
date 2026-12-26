@@ -1,0 +1,47 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Lotus Youth Voyage Delegation 2027",
+  "type": "Other",
+  "city": "Outside Cambodia",
+  "date": "2027-04-05",
+  "venue": null,
+  "people": 30,
+  "support_amount": null,
+  "support_note": "Cash packages for a trip on a ship",
+  "packages": [
+    {
+      "id": 1,
+      "name": "Diamond",
+      "amount": 8000.0,
+      "includes": "Logo in profile book and on T-shirt, 5 VIP seats, video, thank-you speech"
+    },
+    {
+      "id": 2,
+      "name": "Gold",
+      "amount": 4000.0,
+      "includes": "Logo in profile book, 3 VIP seats, video, thank-you speech"
+    },
+    {
+      "id": 3,
+      "name": "Silver",
+      "amount": 2000.0,
+      "includes": "Logo in profile book, 2 VIP seats, thank-you speech"
+    }
+  ],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "other",
+    "ages": [
+      "15_24",
+      "25_44"
+    ],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": [
+      "stage",
+      "logo"
+    ]
+  }
+}

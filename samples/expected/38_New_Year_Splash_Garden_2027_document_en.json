@@ -1,0 +1,30 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "New Year Splash Garden 2027",
+  "type": "Festival",
+  "city": "Phnom Penh",
+  "date": "2027-04-15",
+  "venue": "Riverside Garden Park",
+  "people": 4000,
+  "support_amount": 0.0,
+  "support_note": "4,000 ride codes, $5 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [
+      "15_24",
+      "25_44",
+      "45_plus"
+    ],
+    "parking": "limited",
+    "reach_estimate": 14000,
+    "rides_estimate": 1300,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

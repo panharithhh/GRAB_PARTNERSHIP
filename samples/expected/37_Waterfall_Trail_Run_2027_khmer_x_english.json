@@ -1,0 +1,29 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Waterfall Trail Run 2027",
+  "type": "Sports",
+  "city": "Mondulkiri",
+  "date": "2027-03-14",
+  "venue": null,
+  "people": 1300,
+  "support_amount": 0.0,
+  "support_note": "150 ride codes, $3 off each",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [
+      "15_24",
+      "25_44",
+      "45_plus"
+    ],
+    "parking": "easy",
+    "reach_estimate": 3500,
+    "rides_estimate": null,
+    "visibility": [
+      "booth",
+      "logo"
+    ]
+  }
+}

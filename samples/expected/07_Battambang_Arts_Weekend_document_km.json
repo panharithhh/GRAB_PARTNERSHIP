@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Battambang Arts Weekend",
+  "type": "Festival",
+  "city": "Battambang",
+  "date": null,
+  "venue": null,
+  "people": null,
+  "support_amount": null,
+  "support_note": "",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": null,
+    "ages": [],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": [
+      "stage",
+      "logo"
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Bassac Street Food Week 2027",
+  "type": "Festival",
+  "city": "Phnom Penh",
+  "date": "2027-02-22",
+  "venue": "Bassac Riverside Park",
+  "people": 9000,
+  "support_amount": 400.0,
+  "support_note": "1,500 ride codes, $1.50 off each, an app banner and a $400 booth fee",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 30000,
+    "rides_estimate": 2100,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

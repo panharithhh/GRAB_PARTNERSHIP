@@ -1,0 +1,22 @@
+{
+  "is_proposal": true,
+  "is_single_event": false,
+  "name": "Sunset Rooftop Cinema Series 2027",
+  "type": "Other",
+  "city": "Phnom Penh",
+  "date": null,
+  "venue": null,
+  "people": 350,
+  "support_amount": 0.0,
+  "support_note": "100 ride codes each week, $2 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": null,
+    "ages": [],
+    "parking": null,
+    "reach_estimate": null,
+    "rides_estimate": null,
+    "visibility": []
+  }
+}

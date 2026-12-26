@@ -1,0 +1,31 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Youth Money Summit 2027",
+  "type": "Conference",
+  "city": "Phnom Penh",
+  "date": "2027-04-10",
+  "venue": "Business Center Auditorium",
+  "people": 1600,
+  "support_amount": 0.0,
+  "support_note": "400 ride codes, $2 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [
+      "15_24",
+      "25_44",
+      "45_plus"
+    ],
+    "parking": "limited",
+    "reach_estimate": 6000,
+    "rides_estimate": 550,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

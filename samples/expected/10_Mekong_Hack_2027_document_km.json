@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Mekong Hack 2027",
+  "type": "Community",
+  "city": "Phnom Penh",
+  "date": "2027-02-20",
+  "venue": "Raintree Phnom Penh",
+  "people": null,
+  "support_amount": 0.0,
+  "support_note": "5,000 ride codes, $4 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "working_professionals",
+    "ages": [],
+    "parking": null,
+    "reach_estimate": 10000,
+    "rides_estimate": null,
+    "visibility": [
+      "stage",
+      "logo"
+    ]
+  }
+}

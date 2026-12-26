@@ -1,0 +1,25 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Angkor Folk Dance Night 2027",
+  "type": "Festival",
+  "city": "Siem Reap",
+  "date": "2027-02-20",
+  "venue": "Wat Bo Open Stage",
+  "people": 1800,
+  "support_amount": 0.0,
+  "support_note": "500 ride codes, $1.50 off each",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": "hard",
+    "reach_estimate": 5200,
+    "rides_estimate": 700,
+    "visibility": [
+      "stage",
+      "logo"
+    ]
+  }
+}

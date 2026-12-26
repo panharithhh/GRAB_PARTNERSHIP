@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Mondulkiri Coffee and Nature Festival",
+  "type": "Festival",
+  "city": "Mondulkiri",
+  "date": "2027-02-13",
+  "venue": "Sen Monorom town park",
+  "people": 2500,
+  "support_amount": 0.0,
+  "support_note": "1,000 ride codes, $10 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": "easy",
+    "reach_estimate": 5000,
+    "rides_estimate": null,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

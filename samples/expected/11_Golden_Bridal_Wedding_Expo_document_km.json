@@ -1,0 +1,28 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Golden Bridal Wedding Expo",
+  "type": "Exhibition",
+  "city": "Phnom Penh",
+  "date": "2027-01-05",
+  "venue": "Diamond Island Convention Center, Hall A",
+  "people": 3000,
+  "support_amount": 0.0,
+  "support_note": "300 ride codes, $2 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "families",
+    "ages": [
+      "25_44"
+    ],
+    "parking": "limited",
+    "reach_estimate": 6000,
+    "rides_estimate": 400,
+    "visibility": [
+      "booth",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

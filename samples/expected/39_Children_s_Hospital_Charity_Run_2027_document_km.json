@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Children's Hospital Charity Run 2027",
+  "type": "Sports",
+  "city": null,
+  "date": "2027-05-08",
+  "venue": null,
+  "people": 2500,
+  "support_amount": 0.0,
+  "support_note": "400 ride codes, $2 off each, and an app banner",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "families",
+    "ages": [],
+    "parking": null,
+    "reach_estimate": 7000,
+    "rides_estimate": 600,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

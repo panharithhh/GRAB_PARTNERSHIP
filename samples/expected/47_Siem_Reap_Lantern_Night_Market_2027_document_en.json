@@ -1,0 +1,26 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Siem Reap Lantern Night Market 2027",
+  "type": "Market",
+  "city": "Siem Reap",
+  "date": "2027-03-12",
+  "venue": "Riverside walk",
+  "people": 5000,
+  "support_amount": 0.0,
+  "support_note": "800 ride codes, 50% off, up to $2 each",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": "hard",
+    "reach_estimate": 15000,
+    "rides_estimate": 1000,
+    "visibility": [
+      "booth",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}

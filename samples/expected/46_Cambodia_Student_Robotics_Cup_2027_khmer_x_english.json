@@ -1,0 +1,28 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Cambodia Student Robotics Cup 2027",
+  "type": "University",
+  "city": "Battambang",
+  "date": "2027-04-24",
+  "venue": "Battambang Convention Hall",
+  "people": 1600,
+  "support_amount": 2800.0,
+  "support_note": "Pay the hall rent",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "university_students",
+    "ages": [
+      "15_24"
+    ],
+    "parking": "easy",
+    "reach_estimate": 7000,
+    "rides_estimate": 250,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo"
+    ]
+  }
+}

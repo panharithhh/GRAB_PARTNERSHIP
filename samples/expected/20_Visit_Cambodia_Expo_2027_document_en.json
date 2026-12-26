@@ -1,0 +1,27 @@
+{
+  "is_proposal": true,
+  "is_single_event": true,
+  "name": "Visit Cambodia Expo 2027",
+  "type": "Exhibition",
+  "city": "Phnom Penh",
+  "date": "2027-05-20",
+  "venue": "Koh Pich Exhibition Center",
+  "people": 20000,
+  "support_amount": 0.0,
+  "support_note": "Free rides for 200 VIP guests for 4 days (2 a day, up to $10 each), 5,000 ride codes, $2 off each, and an app banner for 3 weeks",
+  "packages": [],
+  "rival_app": null,
+  "score_facts": {
+    "main_audience": "general_public",
+    "ages": [],
+    "parking": "limited",
+    "reach_estimate": 60000,
+    "rides_estimate": 5000,
+    "visibility": [
+      "booth",
+      "stage",
+      "logo",
+      "pickup_point"
+    ]
+  }
+}
