@@ -47,8 +47,8 @@ A typed offer **never** changes the amount they asked for. Only a confirmed coun
 | We decline | `DECLINED`, with the reason |
 | Closed by itself | `DATE_PASSED` |
 | Chat with staff | `TEAM_WILL_REPLY`, `TEAM_BUSY` (once, after 5 minutes) |
-| Questions and status | `ASK_WHAT`, `ASK_TEAM`, `OTHER_PART`, `ASK_LATER`, `MY_PROPOSALS`, `NO_PROPOSALS`, `YOU_WELCOME` |
-| Staff group alert | `GROUP_NEW`, `GROUP_OFFER_ACCEPTED`, `GROUP_COUNTER`, `GROUP_OFFER_DECLINED`, `GROUP_INFO_ANSWERED`, `GROUP_QUESTION` (plain text, no score, budget, phone or advice) |
+| Questions and status | `ASK_WHAT`, `ASK_TEAM`, `OTHER_PART`, `ASK_LATER`, `MY_PROPOSALS`, `NO_PROPOSALS`, `YOU_WELCOME`, `OFFER_IN_FORM` |
+| Staff group alert | `GROUP_NEW`, `GROUP_OFFER_ACCEPTED`, `GROUP_COUNTER`, `GROUP_OFFER_DECLINED`, `GROUP_INFO_ANSWERED`, `GROUP_QUESTION`, `GROUP_TYPED_OFFER` (plain text, no score, budget, phone or advice) |
 | Other language | `ENGLISH_ONLY` |
 
 ## Rules

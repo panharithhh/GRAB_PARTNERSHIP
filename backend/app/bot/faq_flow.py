@@ -7,7 +7,7 @@ import re
 from typing import Any, Callable
 
 from app.ai import match_question as match_question_mod
-from app.bot import buttons, group_alert, messages, store
+from app.bot import buttons, group_alert, messages, offer_flow, store
 
 logger = logging.getLogger(__name__)
 
@@ -177,6 +177,9 @@ def handle_typed_question(
     text: str,
     message_id: int,
     send_fn: SendFn,
+    *,
+    organizer: dict[str, Any] | None = None,
+    conversation: dict[str, Any] | None = None,
 ) -> None:
     """Handle a typed question in strict order, saving once in bot_questions."""
     if is_private_question(text):
@@ -227,7 +230,13 @@ def handle_typed_question(
         send_fn(organizer_id, chat_id, _LABEL_REPLIES[label], buttons.back_to_menu_keyboard())
         return
 
-    # offer: TODO FS3 2.3 (treated as unknown for now).
+    if label == "offer":
+        org = organizer or store.get_organizer_by_id(organizer_id)
+        conv = conversation or store.get_or_create_conversation(organizer_id)
+        if org is not None:
+            _handle_typed_offer(org, chat_id, text, message_id, saved["id"], conv, send_fn)
+            return
+
     send_fn(organizer_id, chat_id, messages.DONT_KNOW, buttons.ask_grab_keyboard(saved["id"], message_id))
 
 
@@ -275,8 +284,116 @@ def handle_draft_question(
         send_fn(organizer_id, chat_id, _LABEL_REPLIES[label], None)
         return
 
-    # offer: TODO FS3 2.3 (treated as unknown for now).
+    if label == "offer":
+        send_fn(organizer_id, chat_id, messages.OFFER_IN_FORM, None)
+        return
+
     send_fn(organizer_id, chat_id, messages.ASK_LATER, None)
+
+
+def _forward_typed_offer_to_staff(
+    organizer: dict[str, Any],
+    chat_id: int,
+    message_id: int,
+    bot_question_id: int | None,
+    request_id: str | None,
+    send_fn: SendFn,
+) -> None:
+    organizer_id = organizer["id"]
+    store.update_conversation(organizer_id, step="menu", remove_keys=("ask_grab",))
+
+    # One conditional update: flips needs_reply false -> true, sets kind='typed_offer' and request_id.
+    if not store.claim_message_for_staff(
+        message_id,
+        organizer_id,
+        request_id=request_id,
+        kind="typed_offer",
+    ):
+        return
+
+    if bot_question_id is not None:
+        store.mark_bot_question_sent(bot_question_id, organizer_id)
+
+    send_fn(organizer_id, chat_id, messages.TYPED_OFFER_SENT, buttons.back_to_menu_keyboard())
+
+    try:
+        if request_id is not None:
+            group_alert.send_event_alert(messages.GROUP_TYPED_OFFER, request_id)
+        else:
+            group_alert.send_question_alert(organizer.get("contact_name"), organizer.get("org_name"))
+    except Exception:
+        logger.warning("Failed to send typed offer group alert")
+
+
+def _apply_typed_offer_for_request(
+    organizer: dict[str, Any],
+    chat_id: int,
+    typed_text: str,
+    message_id: int,
+    bot_question_id: int | None,
+    request_row: dict[str, Any],
+    conversation: dict[str, Any],
+    send_fn: SendFn,
+) -> None:
+    # Re-read open offer from the database in case it ended while the organizer was choosing.
+    open_offer = store.get_open_offer_for_request(request_row["id"])
+    if open_offer and offer_flow.start_counter_from_typed_offer(
+        open_offer["id"],
+        organizer["id"],
+        chat_id,
+        typed_text,
+        conversation,
+        send_fn,
+    ):
+        return
+    _forward_typed_offer_to_staff(
+        organizer,
+        chat_id,
+        message_id,
+        bot_question_id,
+        request_row["id"],
+        send_fn,
+    )
+
+
+def _handle_typed_offer(
+    organizer: dict[str, Any],
+    chat_id: int,
+    typed_text: str,
+    message_id: int,
+    bot_question_id: int,
+    conversation: dict[str, Any],
+    send_fn: SendFn,
+) -> None:
+    organizer_id = organizer["id"]
+    open_reqs = store.list_open_or_approved_requests(organizer_id)
+    if not open_reqs:
+        send_fn(organizer_id, chat_id, messages.TYPED_OFFER_NO_REQUEST, buttons.send_proposal_keyboard())
+        return
+    if len(open_reqs) == 1:
+        _apply_typed_offer_for_request(
+            organizer,
+            chat_id,
+            typed_text,
+            message_id,
+            bot_question_id,
+            open_reqs[0],
+            conversation,
+            send_fn,
+        )
+        return
+    store.update_conversation(
+        organizer_id,
+        step="ask_pick",
+        data_updates={
+            "ask_grab": {
+                "message_id": message_id,
+                "bot_question_id": bot_question_id,
+                "is_typed_offer": True,
+            }
+        },
+    )
+    send_fn(organizer_id, chat_id, messages.WHICH_EVENT, buttons.which_event_keyboard(open_reqs))
 
 
 def _send_to_staff(
@@ -385,12 +502,31 @@ def handle_which_event_choice(
         prompt_ask_team(organizer_id, chat_id, send_fn)
         return
 
+    is_typed_offer = bool(pending.get("is_typed_offer"))
+    request_row: dict[str, Any] | None = None
     request_id: str | None = None
     if choice != "other":
         req = store.get_request_by_id(choice)
         if not req or req.get("organizer_id") != organizer_id or req.get("status") not in _OPEN_OR_APPROVED_STATUSES:
             prompt_ask_team(organizer_id, chat_id, send_fn)
             return
+        request_row = req
         request_id = req["id"]
+
+    if is_typed_offer:
+        if request_row is None:
+            _forward_typed_offer_to_staff(organizer, chat_id, message_id, bot_question_id, None, send_fn)
+            return
+        _apply_typed_offer_for_request(
+            organizer,
+            chat_id,
+            str(msg.get("body") or ""),
+            message_id,
+            bot_question_id,
+            request_row,
+            conversation,
+            send_fn,
+        )
+        return
 
     _send_to_staff(organizer, chat_id, message_id, bot_question_id, request_id, send_fn)

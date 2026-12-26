@@ -79,6 +79,14 @@ def back_to_menu_keyboard() -> list[list[dict[str, str]]]:
     return [[{"text": LABEL_BACK_TO_MENU, "callback_data": MENU_HOME}]]
 
 
+def send_proposal_keyboard() -> list[list[dict[str, str]]]:
+    """Buttons shown when a typed offer has no open or approved request."""
+    return [
+        [{"text": LABEL_SEND, "callback_data": MENU_SEND}],
+        [{"text": LABEL_BACK_TO_MENU, "callback_data": MENU_HOME}],
+    ]
+
+
 def upload_another_keyboard() -> list[list[dict[str, str]]]:
     """Buttons shown after a failed or rejected PDF upload."""
     return [

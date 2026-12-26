@@ -263,6 +263,56 @@ def handle_counter_start(
     send_fn(organizer_id, chat_id, messages.COUNTER_ASK, None)
 
 
+def start_counter_from_typed_offer(
+    offer_id: str,
+    organizer_id: str,
+    chat_id: int,
+    typed_text: str,
+    conversation: dict[str, Any],
+    send_fn: SendFn,
+) -> bool:
+    """Start the counter flow from a typed offer message. Returns False if the offer is no longer open."""
+    offer, _ = _offer_owned_by_chat(offer_id, chat_id)
+    if not offer or offer.get("status") != "open":
+        return False
+
+    orig_msg_id = store.get_offer_bot_tg_message_id(offer_id)
+    data = conversation.get("data") if isinstance(conversation.get("data"), dict) else {}
+    existing_counter = data.get("counter")
+    if isinstance(existing_counter, dict) and isinstance(existing_counter.get("check_message_id"), int):
+        _safe_remove_buttons(chat_id, existing_counter["check_message_id"])
+
+    send_fn(organizer_id, chat_id, messages.TYPED_OFFER_OPEN, None)
+
+    parsed = parse_answers.parse_typed_offer(typed_text)
+    if parsed.error:
+        amount: int | None = None
+        includes: str | None = None
+    else:
+        amount = parsed.amount
+        includes = parsed.includes
+
+    counter_state: dict[str, Any] = {
+        "offer_id": offer_id,
+        "amount": amount,
+        "includes": includes,
+        "check_message_id": None,
+        "offer_message_id": orig_msg_id,
+    }
+    text_out, markup = _counter_prompt_text(counter_state)
+    sent_id = send_fn(organizer_id, chat_id, text_out, markup)
+    if markup is not None and sent_id is not None:
+        counter_state["check_message_id"] = sent_id
+
+    store.update_conversation(
+        organizer_id,
+        step="counter",
+        data_updates={"counter": counter_state},
+        remove_keys=("ask_grab",),
+    )
+    return True
+
+
 def handle_counter_text(
     organizer_id: str,
     chat_id: int,
