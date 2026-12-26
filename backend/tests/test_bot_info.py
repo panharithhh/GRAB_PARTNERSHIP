@@ -76,6 +76,10 @@ class FakeQuery:
         self._filters.append((column, operator, value))
         return self
 
+    def order(self, column: str, desc: bool = False) -> "FakeQuery":
+        validate_column(self.table, column)
+        return self
+
     def limit(self, count: int) -> "FakeQuery":
         self._limit = count
         return self
@@ -484,12 +488,13 @@ def test_quiet_until_forwards_silently_including_khmer_and_keeps_commands(env):
     db, tg, _ = env
     db.tables["conversations"][0]["quiet_until"] = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
 
-    # English text at menu during quiet time -> saved with needs_reply=True, no reply.
+    # English text at menu during quiet time -> saved with needs_reply=True, no reply to organizer, one GROUP_QUESTION.
     handlers.handle(_txt(111, "Thanks, we can do Friday", msg_id=1))
     # Khmer text at menu during quiet time -> NO language check, forwarded silently to staff!
     handlers.handle(_txt(111, "សួស្តី បង", msg_id=2))
 
-    assert tg.sent == []
+    assert [m for m in tg.sent if m["chat_id"] == 111] == []
+    assert [m["chat_id"] for m in tg.sent] == [-100777]
     saved = [m for m in db.tables["messages"] if m["sender"] == "organizer"]
     assert [m["body"] for m in saved] == ["Thanks, we can do Friday", "សួស្តី បង"]
     assert all(m["needs_reply"] is True for m in saved)

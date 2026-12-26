@@ -8,7 +8,7 @@ import logging
 from typing import Any
 from uuid import uuid4
 
-from app.bot import answer_flow, buttons, draft_flow, messages, offer_flow, parse_answers, store
+from app.bot import answer_flow, buttons, draft_flow, faq_flow, group_alert, messages, offer_flow, parse_answers, store
 from app.services import limits, storage, telegram
 from app.services.storage import StorageError
 from app.services.telegram import FileTooLargeError, TelegramError
@@ -147,11 +147,11 @@ def _open_menu_saving_draft(
         store.update_conversation(
             organizer_id,
             step="menu",
-            remove_keys=("summary_message_id", "counter", "answer"),
+            remove_keys=("summary_message_id", "counter", "answer", "ask_grab"),
         )
         _send_menu(organizer_id, chat_id, messages.SAVED, has_open_draft=True)
         return
-    store.update_conversation(organizer_id, step="menu", remove_keys=("counter", "answer"))
+    store.update_conversation(organizer_id, step="menu", remove_keys=("counter", "answer", "ask_grab"))
     _send_menu(organizer_id, chat_id, messages.MENU, has_open_draft=False)
 
 
@@ -172,12 +172,6 @@ def _handle_upload_prompt(
     chat_id: int,
 ) -> None:
     organizer_id = organizer["id"]
-    if conversation.get("step") == "answer":
-        if message.get("document") or any(message.get(k) for k in _NON_DOC_MEDIA_KEYS):
-            _send_reply(organizer_id, chat_id, messages.NOT_PDF)
-        _send_reply(organizer_id, chat_id, messages.ANSWER_ASK)
-        return
-
     if conversation.get("step") == "counter":
         offer_flow.repeat_counter_prompt(organizer_id, chat_id, conversation, _send_reply_id)
         return
@@ -211,13 +205,11 @@ def _command_from(text: str) -> str | None:
 
 
 def _handle_my_proposals(organizer_id: str, chat_id: int) -> None:
-    # TODO FS3: connect My proposals list (next task).
-    _send_menu(organizer_id, chat_id, messages.MENU)
+    faq_flow.show_my_proposals(organizer_id, chat_id, _send_reply_id)
 
 
 def _handle_ask_question(organizer_id: str, chat_id: int) -> None:
-    # TODO FS3: connect Ask a question flow (next task).
-    _send_menu(organizer_id, chat_id, messages.MENU)
+    faq_flow.show_faq_menu(organizer_id, chat_id, _send_reply_id)
 
 
 def _is_file_message(message: dict[str, Any]) -> bool:
@@ -417,6 +409,7 @@ def _handle_message(message: dict[str, Any]) -> None:
 
     # During quiet time at the menu, forward straight to staff without language check or reply.
     if step == "menu" and _is_quiet_now(conversation) and command not in ("/start", "/menu"):
+        already_waiting = store.has_waiting_staff_message(organizer_id)
         store.save_message(
             organizer_id=organizer_id,
             sender="organizer",
@@ -425,10 +418,14 @@ def _handle_message(message: dict[str, Any]) -> None:
             tg_message_id=message.get("message_id"),
             needs_reply=True,
         )
-        # TODO FS3 2.2: send staff group alert for quiet-hours reply.
+        if not already_waiting:
+            try:
+                group_alert.send_question_alert(organizer.get("contact_name"), organizer.get("org_name"))
+            except Exception:
+                logger.warning("Failed to send quiet-time GROUP_QUESTION alert")
         return
 
-    store.save_message(
+    saved_msg = store.save_message(
         organizer_id=organizer_id,
         sender="organizer",
         kind="message",
@@ -453,6 +450,14 @@ def _handle_message(message: dict[str, Any]) -> None:
 
     if parse_answers.is_greeting(text):
         _send_menu(organizer_id, chat_id, messages.HELLO)
+        return
+
+    if step == "menu" and faq_flow.is_ack_only(text):
+        _send_menu(organizer_id, chat_id, messages.YOU_WELCOME)
+        return
+
+    if step == "ask_team":
+        faq_flow.handle_ask_team_text(organizer, chat_id, saved_msg["id"], _send_reply_id)
         return
 
     if step == "contact":
@@ -489,8 +494,8 @@ def _handle_message(message: dict[str, Any]) -> None:
             )
             return
 
-    # Unexpected text outside active steps returns the menu so the bot is never silent.
-    _send_menu(organizer_id, chat_id, messages.MENU)
+    # Typed question at the menu goes through FAQ rules / match_question.
+    faq_flow.handle_typed_question(organizer_id, chat_id, text, saved_msg["id"], _send_reply_id)
 
 
 def _is_draft_action_callback(data: str) -> bool:
@@ -672,6 +677,36 @@ def _handle_callback(callback: dict[str, Any]) -> None:
     if data.startswith(buttons.COUNTER_EDIT_PREFIX):
         offer_id = data[len(buttons.COUNTER_EDIT_PREFIX):]
         offer_flow.handle_counter_edit(offer_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id)
+        return
+
+    if data.startswith(buttons.FAQ_ANSWER_PREFIX):
+        try:
+            answer_id = int(data[len(buttons.FAQ_ANSWER_PREFIX):])
+        except ValueError:
+            return
+        faq_flow.handle_faq_button(answer_id, organizer_id, chat_id, _send_reply_id)
+        return
+
+    if data == buttons.ASK_GRAB:
+        faq_flow.handle_ask_grab_button(organizer, chat_id, None, None, _send_reply_id)
+        return
+
+    if data.startswith(buttons.ASK_GRAB_PREFIX):
+        raw_ids = data[len(buttons.ASK_GRAB_PREFIX):].split(":", 1)
+        if len(raw_ids) != 2:
+            faq_flow.prompt_ask_team(organizer_id, chat_id, _send_reply_id)
+            return
+        try:
+            bq_id, orig_msg_id = int(raw_ids[0]), int(raw_ids[1])
+        except ValueError:
+            faq_flow.prompt_ask_team(organizer_id, chat_id, _send_reply_id)
+            return
+        faq_flow.handle_ask_grab_button(organizer, chat_id, bq_id, orig_msg_id, _send_reply_id)
+        return
+
+    if data.startswith(buttons.ASK_REQ_PREFIX):
+        choice = data[len(buttons.ASK_REQ_PREFIX):]
+        faq_flow.handle_which_event_choice(organizer, chat_id, choice, conversation, _send_reply_id)
         return
 
     if data in (buttons.MENU_SEND, buttons.PROPOSAL_UPLOAD):

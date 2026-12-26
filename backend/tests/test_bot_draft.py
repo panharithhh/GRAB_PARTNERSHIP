@@ -73,6 +73,20 @@ class FakeQuery:
         self._filters.append((column, operator, value))
         return self
 
+    def gte(self, column: str, value: object) -> "FakeQuery":
+        validate_column(self.table, column)
+        self._filters.append((column, "gte", value))
+        return self
+
+    def is_(self, column: str, _value: object) -> "FakeQuery":
+        validate_column(self.table, column)
+        self._filters.append((column, "is", "null"))
+        return self
+
+    def order(self, column: str, desc: bool = False) -> "FakeQuery":
+        validate_column(self.table, column)
+        return self
+
     def limit(self, count: int) -> "FakeQuery":
         self._limit = count
         return self
@@ -83,6 +97,8 @@ class FakeQuery:
             if op == "eq" and actual != expected:
                 return False
             if op == "is" and expected == "null" and actual is not None:
+                return False
+            if op == "gte" and (actual is None or str(actual) < str(expected)):
                 return False
         return True
 

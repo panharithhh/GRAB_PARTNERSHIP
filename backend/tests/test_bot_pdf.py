@@ -72,6 +72,15 @@ class FakeQuery:
         self._filters.append((column, operator, value))
         return self
 
+    def is_(self, column: str, _value: object) -> "FakeQuery":
+        validate_column(self.table, column)
+        self._filters.append((column, "is", "null"))
+        return self
+
+    def order(self, column: str, desc: bool = False) -> "FakeQuery":
+        validate_column(self.table, column)
+        return self
+
     def limit(self, count: int) -> "FakeQuery":
         self._limit = count
         return self
@@ -433,7 +442,7 @@ def test_second_message_while_reading_and_menu_keeps_reading_file_id(env):
 
     # Other menu buttons still work.
     handlers.handle(_btn_update(101, buttons.MENU_ASK, msg_id=6, cb_id="cb-ask"))
-    assert tg.sent[-1]["text"] == messages.MENU
+    assert tg.sent[-1]["text"] == messages.ASK_WHAT
 
     # Result arrives later and preserves step="menu" (does not overwrite it).
     db.tables["proposal_files"][0]["state"] = "failed"
