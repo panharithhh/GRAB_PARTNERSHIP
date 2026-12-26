@@ -7,7 +7,7 @@ import logging
 from typing import Any
 from uuid import uuid4
 
-from app.bot import buttons, messages, parse_answers, store
+from app.bot import buttons, draft_flow, messages, parse_answers, store
 from app.services import limits, storage, telegram
 from app.services.storage import StorageError
 from app.services.telegram import FileTooLargeError, TelegramError
@@ -46,12 +46,12 @@ def _format_still_missing(missing: list[str], phone_error: str | None) -> str:
     return f"{lead}\n\n{messages.STILL_MISSING}\n" + "\n".join(lines)
 
 
-def _send_reply(
+def _send_reply_id(
     organizer_id: str,
     chat_id: int,
     text: str,
     reply_markup: list[list[dict[str, str]]] | None = None,
-) -> bool:
+) -> int | None:
     saved = store.save_message(
         organizer_id=organizer_id,
         sender="bot",
@@ -66,15 +66,54 @@ def _send_reply(
             tg_message_id = telegram.send_message(chat_id, text)
     except TelegramError:
         store.mark_message_delivery(saved["id"], "failed")
-        return False
+        return None
     store.mark_message_delivery(saved["id"], "sent", tg_message_id=tg_message_id)
-    return True
+    return tg_message_id
 
 
-def _send_menu(organizer_id: str, chat_id: int, text: str) -> None:
+def _send_reply(
+    organizer_id: str,
+    chat_id: int,
+    text: str,
+    reply_markup: list[list[dict[str, str]]] | None = None,
+) -> bool:
+    return _send_reply_id(organizer_id, chat_id, text, reply_markup) is not None
+
+
+def _send_menu(
+    organizer_id: str,
+    chat_id: int,
+    text: str,
+    *,
+    has_open_draft: bool | None = None,
+) -> None:
     store.set_step(organizer_id, "menu")
     has_proposals = store.has_proposals(organizer_id)
-    _send_reply(organizer_id, chat_id, text, buttons.menu_keyboard(has_proposals))
+    open_draft = store.get_open_draft(organizer_id) if has_open_draft is None else has_open_draft
+    _send_reply(
+        organizer_id,
+        chat_id,
+        text,
+        buttons.menu_keyboard(has_proposals, has_open_draft=bool(open_draft)),
+    )
+
+
+def _open_menu_saving_draft(
+    organizer_id: str,
+    chat_id: int,
+    conversation: dict[str, Any],
+) -> None:
+    open_draft = store.get_open_draft(organizer_id)
+    if open_draft:
+        draft_flow.clear_old_summary_buttons(chat_id, conversation)
+        store.update_conversation(
+            organizer_id,
+            step="menu",
+            remove_keys=("summary_message_id",),
+        )
+        _send_menu(organizer_id, chat_id, messages.SAVED, has_open_draft=True)
+        return
+    _send_menu(organizer_id, chat_id, messages.MENU, has_open_draft=False)
 
 
 def _send_pdf_prompt(organizer_id: str, chat_id: int) -> None:
@@ -96,6 +135,11 @@ def _handle_upload_prompt(
     organizer_id = organizer["id"]
     if _reading_file_id(conversation):
         _send_reply(organizer_id, chat_id, messages.STILL_READING)
+        return
+    open_draft = store.get_open_draft(organizer_id)
+    if open_draft:
+        # TODO FS3 1.3b: ask whether to replace the open draft.
+        draft_flow.repeat_current_step(organizer_id, chat_id, open_draft, conversation, _send_reply_id)
         return
     if _missing_contact_fields(organizer):
         store.set_step(organizer_id, "contact")
@@ -148,6 +192,12 @@ def _handle_file(
 
     if _reading_file_id(conversation):
         _send_reply(organizer_id, chat_id, messages.STILL_READING)
+        return
+
+    open_draft = store.get_open_draft(organizer_id)
+    if open_draft:
+        # TODO FS3 1.3b: ask whether to replace the open draft.
+        draft_flow.repeat_current_step(organizer_id, chat_id, open_draft, conversation, _send_reply_id)
         return
 
     if _missing_contact_fields(organizer):
@@ -310,7 +360,7 @@ def _handle_message(message: dict[str, Any]) -> None:
         _send_menu(organizer_id, chat_id, messages.START)
         return
     if command == "/menu":
-        _send_menu(organizer_id, chat_id, messages.MENU)
+        _open_menu_saving_draft(organizer_id, chat_id, conversation)
         return
 
     if parse_answers.has_khmer(text):
@@ -342,8 +392,32 @@ def _handle_message(message: dict[str, Any]) -> None:
         _send_pdf_prompt(organizer_id, chat_id)
         return
 
-    # Unexpected text outside the contact step returns the menu so the bot is never silent.
+    if step in draft_flow.DRAFT_STEPS:
+        open_draft = store.get_open_draft(organizer_id)
+        if open_draft:
+            draft_flow.handle_draft_text(
+                organizer_id,
+                chat_id,
+                text,
+                open_draft,
+                conversation,
+                _send_reply_id,
+            )
+            return
+
+    # Unexpected text outside active steps returns the menu so the bot is never silent.
     _send_menu(organizer_id, chat_id, messages.MENU)
+
+
+def _is_draft_action_callback(data: str) -> bool:
+    return data.startswith(
+        (
+            buttons.DRAFT_CONFIRM_PREFIX,
+            buttons.DRAFT_EDIT_PREFIX,
+            buttons.EDIT_FIELD_PREFIX,
+            buttons.EDIT_PKG_PREFIX,
+        )
+    )
 
 
 def _handle_callback(callback: dict[str, Any]) -> None:
@@ -362,10 +436,23 @@ def _handle_callback(callback: dict[str, Any]) -> None:
         except TelegramError:
             pass
 
+    data = callback.get("data")
     message_id = msg.get("message_id")
-    if isinstance(message_id, int):
+    msg_id_int = message_id if isinstance(message_id, int) else None
+
+    if not isinstance(data, str):
+        if msg_id_int is not None:
+            try:
+                telegram.remove_buttons(chat_id, msg_id_int)
+            except TelegramError:
+                pass
+        return
+
+    # Confirm/Edit callbacks manage button removal themselves so an unexpected Confirm
+    # failure keeps the buttons available for retry.
+    if msg_id_int is not None and not _is_draft_action_callback(data):
         try:
-            telegram.remove_buttons(chat_id, message_id)
+            telegram.remove_buttons(chat_id, msg_id_int)
         except TelegramError:
             pass
 
@@ -373,20 +460,76 @@ def _handle_callback(callback: dict[str, Any]) -> None:
     organizer_id = organizer["id"]
     conversation = store.get_or_create_conversation(organizer_id)
 
-    data = callback.get("data")
-    if not isinstance(data, str):
-        return
-
     store.save_message(
         organizer_id=organizer_id,
         sender="organizer",
         kind="button",
         body=data,
-        tg_message_id=message_id if isinstance(message_id, int) else None,
+        tg_message_id=msg_id_int,
     )
 
     if data == buttons.MENU_HOME:
-        _send_menu(organizer_id, chat_id, messages.MENU)
+        _open_menu_saving_draft(organizer_id, chat_id, conversation)
+        return
+
+    if data == buttons.DRAFT_CONTINUE:
+        open_draft = store.get_open_draft(organizer_id)
+        if open_draft:
+            draft_flow.show_initial_missing_or_summary(
+                organizer_id,
+                chat_id,
+                open_draft,
+                conversation,
+                _send_reply_id,
+            )
+        else:
+            _send_menu(organizer_id, chat_id, messages.MENU, has_open_draft=False)
+        return
+
+    if data.startswith(buttons.DRAFT_CONFIRM_PREFIX):
+        draft_id = data[len(buttons.DRAFT_CONFIRM_PREFIX):]
+        draft_flow.handle_confirm_button(
+            organizer_id,
+            chat_id,
+            draft_id,
+            msg_id_int,
+            conversation,
+            _send_reply_id,
+        )
+        return
+
+    if data.startswith(buttons.DRAFT_EDIT_PREFIX):
+        draft_id = data[len(buttons.DRAFT_EDIT_PREFIX):]
+        draft_flow.handle_edit_button(
+            organizer_id,
+            chat_id,
+            draft_id,
+            msg_id_int,
+            conversation,
+            _send_reply_id,
+        )
+        return
+
+    if data.startswith(buttons.EDIT_FIELD_PREFIX):
+        field_key = data[len(buttons.EDIT_FIELD_PREFIX):]
+        draft_flow.handle_edit_field_choice(
+            organizer_id,
+            chat_id,
+            field_key,
+            msg_id_int,
+            _send_reply_id,
+        )
+        return
+
+    if data.startswith(buttons.EDIT_PKG_PREFIX):
+        pkg_idx = data[len(buttons.EDIT_PKG_PREFIX):]
+        draft_flow.handle_edit_field_choice(
+            organizer_id,
+            chat_id,
+            f"package_price:{pkg_idx}",
+            msg_id_int,
+            _send_reply_id,
+        )
         return
 
     if data in (buttons.MENU_SEND, buttons.PROPOSAL_UPLOAD):
