@@ -6,10 +6,9 @@ import logging
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from app.bot import messages
+from app.bot import reminders as bot_reminders
 from app.config import settings
 from app.services import supabase, telegram
-from app.services.views import money
 
 log = logging.getLogger(__name__)
 CAMBODIA = ZoneInfo("Asia/Phnom_Penh")
@@ -48,16 +47,15 @@ def _organizers(now: datetime) -> None:
     for q in supabase.questions_to_remind((now - timedelta(days=2)).isoformat()):
         r = supabase.get_request(q["request_id"])
         if r and r["status"] == "info":
-            supabase.add_bot_message(r["organizer_id"], r["id"], messages.ASK_INFO_REMINDER.format(event=r["name"]))
+            bot_reminders.remind_info(q["id"])
             supabase.mark_reminded("info_requests", "reminded_at", q["id"], now.isoformat())
     for o in supabase.offers_to_remind((now + OFFER_REMINDER_BEFORE).isoformat()):
         ends = datetime.fromisoformat(o["ends_at"])
         r = supabase.get_request(o["request_id"])
         if r and ends > now:
-            day = ends.astimezone(CAMBODIA)
-            text = messages.OFFER_REMINDER.format(amount=f"${money(o['amount']):,}", event=r["name"], date=f"{day.day} {day:%b}")
-            supabase.add_bot_message(r["organizer_id"], r["id"], text)
+            bot_reminders.remind_offer(o["id"])
             supabase.mark_reminded("offers", "reminded_at", o["id"], now.isoformat())
+    bot_reminders.tell_busy_due(now)
 
 
 def run(now: datetime | None = None) -> None:

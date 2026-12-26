@@ -61,6 +61,23 @@ def _show_open_draft_menu_if_any(organizer_id: str, chat_id: int, send_fn: SendF
         )
 
 
+def _remove_all_info_buttons(
+    chat_id: int,
+    request_id: str | None,
+    *,
+    question: str | None = None,
+    extra_id: int | None = None,
+) -> None:
+    seen: set[int] = set()
+    candidates: list[int | None] = [extra_id]
+    if request_id is not None:
+        candidates.extend(store.list_info_bot_tg_message_ids(request_id, question=question))
+    for msg_id in candidates:
+        if isinstance(msg_id, int) and msg_id not in seen:
+            seen.add(msg_id)
+            _safe_remove_buttons(chat_id, msg_id)
+
+
 def _handle_already_changed_or_missing(
     info_id: int,
     organizer_id: str,
@@ -69,16 +86,18 @@ def _handle_already_changed_or_missing(
     conversation: dict[str, Any],
     send_fn: SendFn,
 ) -> None:
-    _safe_remove_buttons(chat_id, message_id)
     info, request = _info_owned_by_chat(info_id, chat_id)
     _clear_answer_if_matches(organizer_id, conversation, info_id)
     if info is not None and request is not None:
         if info.get("answered_at") is not None:
+            _remove_all_info_buttons(chat_id, request["id"], question=info.get("question"), extra_id=message_id)
             # Already answered: only remove the button.
             return
         if request.get("status") in _CLOSED_REQUEST_STATUSES:
+            _remove_all_info_buttons(chat_id, request["id"], extra_id=message_id)
             send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, buttons.back_to_menu_keyboard())
             return
+    _safe_remove_buttons(chat_id, message_id)
     send_fn(organizer_id, chat_id, messages.ANSWER_NOT_NEEDED, buttons.back_to_menu_keyboard())
 
 
@@ -145,8 +164,14 @@ def handle_answer_text(
             return
         raise
 
-    # Clear state and remove button only after answer_info succeeds.
-    _safe_remove_buttons(chat_id, question_msg_id)
+    # Clear state and remove buttons (including any reminder message) only after answer_info succeeds.
+    info = store.get_info_request_by_id(info_id)
+    _remove_all_info_buttons(
+        chat_id,
+        info["request_id"] if info else None,
+        question=info.get("question") if info else None,
+        extra_id=question_msg_id,
+    )
     store.update_conversation(organizer_id, step="menu", remove_keys=("answer",))
     if store.get_open_draft(organizer_id):
         send_fn(organizer_id, chat_id, messages.ANSWER_RECEIVED, None)

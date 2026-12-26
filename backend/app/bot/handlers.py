@@ -707,6 +707,7 @@ def _is_draft_action_callback(data: str) -> bool:
             buttons.COUNTER_CONFIRM_PREFIX,
             buttons.COUNTER_EDIT_PREFIX,
             buttons.INFO_ANSWER_PREFIX,
+            buttons.STILL_INTERESTED_PREFIX,
         )
     )
 
@@ -906,6 +907,18 @@ def _handle_callback(callback: dict[str, Any]) -> None:
     if data.startswith(buttons.COUNTER_EDIT_PREFIX):
         offer_id = data[len(buttons.COUNTER_EDIT_PREFIX):]
         offer_flow.handle_counter_edit(offer_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id)
+        return
+
+    if data.startswith(buttons.STILL_INTERESTED_PREFIX):
+        request_id = data[len(buttons.STILL_INTERESTED_PREFIX):]
+        offer_flow.handle_still_interested(
+            request_id,
+            organizer_id,
+            chat_id,
+            msg_id_int,
+            _send_reply_id,
+            _handle_my_proposals,
+        )
         return
 
     if data.startswith(buttons.FAQ_ANSWER_PREFIX):

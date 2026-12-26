@@ -336,11 +336,11 @@ def test_staff_declined_and_submitted_and_unbuilt_kinds(env):
     tell_event.tell_event(11)
     assert len(tg.sent) == 1  # submitted sends nothing
 
-    for event_id, kind in ((12, "offer_ended"), (13, "still_interested"), (14, "closed")):
+    for event_id, kind in ((99, "future_kind"),):
+        db.tables["request_events"].append({"id": event_id, "request_id": "req-1", "kind": kind})
         with pytest.raises(NotImplementedError) as exc_info:
             tell_event.tell_event(event_id)
         assert kind in str(exc_info.value)
-        assert "TODO" in str(exc_info.value)
 
 
 def test_tell_event_twice_sends_once_and_keeps_active_draft(env):

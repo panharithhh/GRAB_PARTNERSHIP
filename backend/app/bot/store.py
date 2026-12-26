@@ -86,7 +86,7 @@ def get_or_create_conversation(organizer_id: str) -> dict[str, Any]:
     """Create the conversation row safely if it does not exist, then return it."""
     table = db().table("conversations")
     table.upsert({"organizer_id": organizer_id}, on_conflict="organizer_id", ignore_duplicates=True).execute()
-    rows = table.select("organizer_id,step,data,quiet_until").eq("organizer_id", organizer_id).execute().data
+    rows = table.select("organizer_id,step,data,quiet_until,busy_told_at").eq("organizer_id", organizer_id).execute().data
     return rows[0]
 
 
@@ -721,6 +721,112 @@ def get_offer_bot_tg_message_id(offer_id: str) -> int | None:
         return None
     val = rows[0].get("tg_message_id")
     return val if isinstance(val, int) else None
+
+
+def list_offer_bot_tg_message_ids(request_id: str, offer_id: str | None = None) -> list[int]:
+    """Return all Telegram message ids for bot offer messages (including reminders)."""
+    query = (
+        db()
+        .table("messages")
+        .select("offer_id,tg_message_id")
+        .eq("request_id", request_id)
+        .eq("sender", "bot")
+    )
+    if offer_id is not None:
+        query = query.eq("offer_id", offer_id)
+    rows = query.execute().data
+    ids: list[int] = []
+    for row in rows:
+        if offer_id is None and row.get("offer_id") is None:
+            continue
+        val = row.get("tg_message_id")
+        if isinstance(val, int) and val not in ids:
+            ids.append(val)
+    return ids
+
+
+def list_info_bot_tg_message_ids(request_id: str, question: str | None = None) -> list[int]:
+    """Return all Telegram message ids for bot ASK_INFO and ASK_INFO_REMINDER messages."""
+    from app.bot import messages
+
+    ask_prefix = messages.ASK_INFO.split("{", 1)[0]
+    remind_prefix = messages.ASK_INFO_REMINDER.split("{", 1)[0]
+    rows = (
+        db()
+        .table("messages")
+        .select("offer_id,body,tg_message_id")
+        .eq("request_id", request_id)
+        .eq("sender", "bot")
+        .execute()
+        .data
+    )
+    offer_open_prefix = messages.ASK_INFO_OFFER_OPEN.split("{", 1)[0]
+    ids: list[int] = []
+    for row in rows:
+        if row.get("offer_id") is not None:
+            continue
+        body = str(row.get("body") or "")
+        if not (body.startswith(ask_prefix) or body.startswith(remind_prefix)):
+            continue
+        if question is not None and not _body_is_for_question(body, question, offer_open_prefix):
+            continue
+        val = row.get("tg_message_id")
+        if isinstance(val, int) and val not in ids:
+            ids.append(val)
+    return ids
+
+
+def _body_is_for_question(body: str, question: str, offer_open_prefix: str) -> bool:
+    """Exact match: the question is the whole part after the header, optionally followed by the offer-open line."""
+    parts = body.split("\n\n", 1)
+    if len(parts) != 2:
+        return False
+    rest = parts[1]
+    if rest == question:
+        return True
+    tail = f"{question}\n\n"
+    return rest.startswith(tail) and rest[len(tail):].startswith(offer_open_prefix)
+
+
+# Only chat messages wait for a staff reply in the TEAM_BUSY sense.
+CHAT_WAIT_KINDS = ("message", "typed_offer")
+
+
+def list_waiting_staff_messages() -> list[dict[str, Any]]:
+    """Return organizer chat messages (message, typed_offer) waiting for a staff reply."""
+    return (
+        db()
+        .table("messages")
+        .select("id,organizer_id,created_at")
+        .eq("sender", "organizer")
+        .eq("needs_reply", True)
+        .in_("kind", list(CHAT_WAIT_KINDS))
+        .is_("handled_at", "null")
+        .execute()
+        .data
+    )
+
+
+def has_waiting_chat_message(organizer_id: str) -> bool:
+    """True if a chat message (message, typed_offer) from this organizer waits for staff."""
+    rows = (
+        db()
+        .table("messages")
+        .select("id")
+        .eq("organizer_id", organizer_id)
+        .eq("needs_reply", True)
+        .in_("kind", list(CHAT_WAIT_KINDS))
+        .is_("handled_at", "null")
+        .limit(1)
+        .execute()
+        .data
+    )
+    return bool(rows)
+
+
+def set_busy_told_at(organizer_id: str, at: str) -> None:
+    """Save when TEAM_BUSY was sent for this organizer's current wait."""
+    db().table("conversations").update({"busy_told_at": at}).eq("organizer_id", organizer_id).execute()
 
 
 def has_budget_problem_message(request_id: str, offer_id: str) -> bool:

@@ -8,17 +8,12 @@ from typing import Any
 from app.bot import buttons, draft_flow, group_alert, handlers, messages, offer_flow, store
 from app.services import supabase
 
-_TODO_BY_KIND = {
-    "offer_ended": "TODO FS3 3.1",
-    "closed": "TODO FS3 3.1",
-    "still_interested": "TODO FS3 2.1",
-}
-
 _GROUP_OFFER_TEMPLATES = {
     "offer_accepted": messages.GROUP_OFFER_ACCEPTED,
     "offer_countered": messages.GROUP_COUNTER,
     "offer_declined": messages.GROUP_OFFER_DECLINED,
     "info_answered": messages.GROUP_INFO_ANSWERED,
+    "still_interested": messages.GROUP_STILL_INTERESTED,
 }
 
 _SUPPORTED_KINDS = {
@@ -28,7 +23,14 @@ _SUPPORTED_KINDS = {
     "offer_sent",
     "offer_sent_again",
     "info_asked",
+    "offer_ended",
+    "closed",
     *_GROUP_OFFER_TEMPLATES,
+}
+
+_CLOSED_REASON_TEMPLATES = {
+    "The event date has passed": messages.DATE_PASSED,
+    "No answer to our question": messages.ASK_INFO_CLOSED,
 }
 
 
@@ -58,6 +60,47 @@ def _is_idle_at_menu(organizer_id: str) -> bool:
     return not store.get_open_draft(organizer_id)
 
 
+def _stop_counter_for_offer_or_request(
+    organizer_id: str,
+    chat_id: int,
+    *,
+    offer_id: str | None = None,
+    request_id: str | None = None,
+) -> None:
+    conv = store.get_or_create_conversation(organizer_id)
+    data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
+    counter = data.get("counter")
+    if not isinstance(counter, dict):
+        return
+    counter_offer_id = counter.get("offer_id")
+    matches = False
+    if offer_id is not None and counter_offer_id == offer_id:
+        matches = True
+    elif request_id is not None and isinstance(counter_offer_id, str):
+        offer = store.get_offer_by_id(counter_offer_id)
+        if offer is not None and offer.get("request_id") == request_id:
+            matches = True
+    if not matches:
+        return
+    offer_flow._safe_remove_buttons(chat_id, counter.get("check_message_id"))
+    step = "menu" if conv.get("step") == "counter" else None
+    store.update_conversation(organizer_id, step=step, remove_keys=("counter",))
+
+
+def _stop_answer_for_request(organizer_id: str, chat_id: int, request_id: str) -> None:
+    conv = store.get_or_create_conversation(organizer_id)
+    data = conv.get("data") if isinstance(conv.get("data"), dict) else {}
+    answer = data.get("answer")
+    if not isinstance(answer, dict) or not isinstance(answer.get("info_id"), int):
+        return
+    info = store.get_info_request_by_id(answer["info_id"])
+    if info is None or info.get("request_id") != request_id:
+        return
+    offer_flow._safe_remove_buttons(chat_id, answer.get("question_message_id"))
+    step = "menu" if conv.get("step") == "answer" else None
+    store.update_conversation(organizer_id, step=step, remove_keys=("answer",))
+
+
 def tell_event(event_id: int) -> None:
     """Send the notification for one row in request_events."""
     event = store.get_request_event(event_id)
@@ -70,8 +113,7 @@ def tell_event(event_id: int) -> None:
         return
 
     if kind not in _SUPPORTED_KINDS:
-        todo = _TODO_BY_KIND.get(str(kind), "TODO FS3 2.1/2.4/3.1")
-        raise NotImplementedError(f"tell_event kind '{kind}' is not built yet ({todo})")
+        raise NotImplementedError(f"tell_event kind '{kind}' is not built yet")
 
     request = store.get_request_by_id(event["request_id"])
     if not request:
@@ -85,6 +127,59 @@ def tell_event(event_id: int) -> None:
     organizer_id = request["organizer_id"]
     organizer = store.get_organizer_by_id(organizer_id)
     if not organizer:
+        return
+
+    if kind == "offer_ended":
+        text = messages.OFFER_ENDED.format(event=request["name"])
+        offer_id = event.get("offer_id")
+        if not store.has_request_bot_message(request["id"], text, since=event.get("created_at")):
+            handlers._send_reply_id(
+                organizer_id,
+                organizer["tg_chat_id"],
+                text,
+                buttons.offer_ended_keyboard(request["id"]),
+                request_id=request["id"],
+                keep_waiting_on_error=True,
+            )
+            offer_flow.remove_all_offer_buttons(
+                organizer["tg_chat_id"],
+                request["id"],
+                offer_id=offer_id,
+            )
+            _stop_counter_for_offer_or_request(
+                organizer_id,
+                organizer["tg_chat_id"],
+                offer_id=offer_id,
+                request_id=request["id"],
+            )
+        group_alert.send_event_alert(messages.GROUP_OFFER_ENDED, request["id"])
+        return
+
+    if kind == "closed":
+        note = str(event.get("note") or "").strip()
+        template = _CLOSED_REASON_TEMPLATES.get(note)
+        if template is None:
+            raise ValueError(f"Unknown closed reason note: {note!r}")
+        text = template.format(event=request["name"])
+        if not store.has_request_bot_message(request["id"], text, since=event.get("created_at")):
+            handlers._send_reply_id(
+                organizer_id,
+                organizer["tg_chat_id"],
+                text,
+                buttons.back_to_menu_keyboard(),
+                request_id=request["id"],
+                keep_waiting_on_error=True,
+            )
+            offer_flow.remove_all_offer_buttons(organizer["tg_chat_id"], request["id"])
+            for msg_id in store.list_info_bot_tg_message_ids(request["id"]):
+                offer_flow._safe_remove_buttons(organizer["tg_chat_id"], msg_id)
+            _stop_counter_for_offer_or_request(
+                organizer_id,
+                organizer["tg_chat_id"],
+                request_id=request["id"],
+            )
+            _stop_answer_for_request(organizer_id, organizer["tg_chat_id"], request["id"])
+        group_alert.send_event_alert(messages.GROUP_CLOSED, request["id"])
         return
 
     if kind == "info_asked":

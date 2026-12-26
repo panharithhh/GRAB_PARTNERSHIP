@@ -27,6 +27,7 @@ OFFER_KEEP_PREFIX = "offer:keep:"
 COUNTER_CONFIRM_PREFIX = "counter:ok:"
 COUNTER_EDIT_PREFIX = "counter:edit:"
 INFO_ANSWER_PREFIX = "info:answer:"
+STILL_INTERESTED_PREFIX = "req:interested:"
 FAQ_ANSWER_PREFIX = "faq:ans:"
 ASK_GRAB = "ask:grab"
 ASK_GRAB_PREFIX = "ask:grab:"
@@ -54,6 +55,7 @@ LABEL_SUGGEST_CHANGE = "💬 Suggest a change"
 LABEL_KEEP_OFFER = "↩️ Keep the offer"
 LABEL_YES_DECLINE = "❌ Yes, decline"
 LABEL_ANSWER = "✍️ Answer"
+LABEL_STILL_INTERESTED = "💬 I’m still interested"
 LABEL_ASK_ANOTHER = "💭 Ask another"
 LABEL_ASK_GRAB = "💬 Ask Grab"
 LABEL_SOMETHING_ELSE = "Something else"
@@ -209,6 +211,22 @@ def keep_offer_keyboard(offer_id: str) -> list[list[dict[str, str]]]:
 def answer_keyboard(info_id: int) -> list[list[dict[str, str]]]:
     """Answer button attached to a staff question."""
     return [[{"text": LABEL_ANSWER, "callback_data": f"{INFO_ANSWER_PREFIX}{info_id}"}]]
+
+
+def offer_ended_keyboard(request_id: str) -> list[list[dict[str, str]]]:
+    """Buttons shown when an offer ends without an answer."""
+    return [
+        [{"text": LABEL_STILL_INTERESTED, "callback_data": f"{STILL_INTERESTED_PREFIX}{request_id}"}],
+        [{"text": LABEL_BACK_TO_MENU, "callback_data": MENU_HOME}],
+    ]
+
+
+def team_busy_keyboard() -> list[list[dict[str, str]]]:
+    """Buttons shown with TEAM_BUSY."""
+    return [
+        [{"text": LABEL_ASK, "callback_data": MENU_ASK}],
+        [{"text": LABEL_BACK_TO_MENU, "callback_data": MENU_HOME}],
+    ]
 
 
 def faq_keyboard(answers: list[dict[str, Any]]) -> list[list[dict[str, str]]]:
