@@ -7,7 +7,7 @@ import logging
 from typing import Any
 from uuid import uuid4
 
-from app.bot import buttons, draft_flow, messages, parse_answers, store
+from app.bot import buttons, draft_flow, messages, offer_flow, parse_answers, store
 from app.services import limits, storage, telegram
 from app.services.storage import StorageError
 from app.services.telegram import FileTooLargeError, TelegramError
@@ -53,6 +53,7 @@ def _send_reply_id(
     reply_markup: list[list[dict[str, str]]] | None = None,
     *,
     request_id: str | None = None,
+    offer_id: str | None = None,
     keep_waiting_on_error: bool = False,
 ) -> int | None:
     saved = store.save_message(
@@ -62,6 +63,7 @@ def _send_reply_id(
         body=text,
         delivery="waiting",
         request_id=request_id,
+        offer_id=offer_id,
     )
     try:
         if reply_markup is not None:
@@ -85,6 +87,7 @@ def _send_reply(
     reply_markup: list[list[dict[str, str]]] | None = None,
     *,
     request_id: str | None = None,
+    offer_id: str | None = None,
     keep_waiting_on_error: bool = False,
 ) -> bool:
     return (
@@ -94,6 +97,7 @@ def _send_reply(
             text,
             reply_markup,
             request_id=request_id,
+            offer_id=offer_id,
             keep_waiting_on_error=keep_waiting_on_error,
         )
         is not None
@@ -129,10 +133,11 @@ def _open_menu_saving_draft(
         store.update_conversation(
             organizer_id,
             step="menu",
-            remove_keys=("summary_message_id",),
+            remove_keys=("summary_message_id", "counter"),
         )
         _send_menu(organizer_id, chat_id, messages.SAVED, has_open_draft=True)
         return
+    store.update_conversation(organizer_id, step="menu", remove_keys=("counter",))
     _send_menu(organizer_id, chat_id, messages.MENU, has_open_draft=False)
 
 
@@ -153,6 +158,10 @@ def _handle_upload_prompt(
     chat_id: int,
 ) -> None:
     organizer_id = organizer["id"]
+    if conversation.get("step") == "counter":
+        offer_flow.repeat_counter_prompt(organizer_id, chat_id, conversation, _send_reply_id)
+        return
+
     if _reading_file_id(conversation):
         _send_reply(organizer_id, chat_id, messages.STILL_READING)
         return
@@ -209,6 +218,10 @@ def _handle_file(
         body="[file]",
         tg_message_id=message.get("message_id"),
     )
+
+    if conversation.get("step") == "counter":
+        offer_flow.repeat_counter_prompt(organizer_id, chat_id, conversation, _send_reply_id)
+        return
 
     if _reading_file_id(conversation):
         _send_reply(organizer_id, chat_id, messages.STILL_READING)
@@ -412,6 +425,10 @@ def _handle_message(message: dict[str, Any]) -> None:
         _send_pdf_prompt(organizer_id, chat_id)
         return
 
+    if step == "counter":
+        offer_flow.handle_counter_text(organizer_id, chat_id, text, conversation, _send_reply_id)
+        return
+
     if step in draft_flow.DRAFT_STEPS:
         open_draft = store.get_open_draft(organizer_id)
         if open_draft:
@@ -436,6 +453,13 @@ def _is_draft_action_callback(data: str) -> bool:
             buttons.DRAFT_EDIT_PREFIX,
             buttons.EDIT_FIELD_PREFIX,
             buttons.EDIT_PKG_PREFIX,
+            buttons.OFFER_ACCEPT_PREFIX,
+            buttons.OFFER_COUNTER_PREFIX,
+            buttons.OFFER_DECLINE_PREFIX,
+            buttons.OFFER_YES_PREFIX,
+            buttons.OFFER_KEEP_PREFIX,
+            buttons.COUNTER_CONFIRM_PREFIX,
+            buttons.COUNTER_EDIT_PREFIX,
         )
     )
 
@@ -550,6 +574,41 @@ def _handle_callback(callback: dict[str, Any]) -> None:
             msg_id_int,
             _send_reply_id,
         )
+        return
+
+    if data.startswith(buttons.OFFER_ACCEPT_PREFIX):
+        offer_id = data[len(buttons.OFFER_ACCEPT_PREFIX):]
+        offer_flow.handle_accept(offer_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id)
+        return
+
+    if data.startswith(buttons.OFFER_DECLINE_PREFIX):
+        offer_id = data[len(buttons.OFFER_DECLINE_PREFIX):]
+        offer_flow.handle_decline_prompt(offer_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id)
+        return
+
+    if data.startswith(buttons.OFFER_YES_PREFIX):
+        offer_id = data[len(buttons.OFFER_YES_PREFIX):]
+        offer_flow.handle_decline_yes(offer_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id)
+        return
+
+    if data.startswith(buttons.OFFER_KEEP_PREFIX):
+        offer_id = data[len(buttons.OFFER_KEEP_PREFIX):]
+        offer_flow.handle_keep_offer(offer_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id)
+        return
+
+    if data.startswith(buttons.OFFER_COUNTER_PREFIX):
+        offer_id = data[len(buttons.OFFER_COUNTER_PREFIX):]
+        offer_flow.handle_counter_start(offer_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id)
+        return
+
+    if data.startswith(buttons.COUNTER_CONFIRM_PREFIX):
+        offer_id = data[len(buttons.COUNTER_CONFIRM_PREFIX):]
+        offer_flow.handle_counter_confirm(offer_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id)
+        return
+
+    if data.startswith(buttons.COUNTER_EDIT_PREFIX):
+        offer_id = data[len(buttons.COUNTER_EDIT_PREFIX):]
+        offer_flow.handle_counter_edit(offer_id, organizer_id, chat_id, msg_id_int, conversation, _send_reply_id)
         return
 
     if data in (buttons.MENU_SEND, buttons.PROPOSAL_UPLOAD):

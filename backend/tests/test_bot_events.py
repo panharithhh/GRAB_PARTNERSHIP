@@ -301,7 +301,7 @@ def test_staff_declined_and_submitted_and_unbuilt_kinds(env):
         [
             {"id": 10, "request_id": "req-1", "kind": "staff_declined", "amount": None, "package_id": None, "note": "Outside budget"},
             {"id": 11, "request_id": "req-1", "kind": "submitted", "amount": None, "package_id": None, "note": None},
-            {"id": 12, "request_id": "req-1", "kind": "offer_sent", "amount": 4000, "package_id": None, "note": "Logo"},
+            {"id": 12, "request_id": "req-1", "kind": "offer_ended", "amount": None, "package_id": None, "note": None},
             {"id": 13, "request_id": "req-1", "kind": "info_asked", "amount": None, "package_id": None, "note": "Venue?"},
             {"id": 14, "request_id": "req-1", "kind": "closed", "amount": None, "package_id": None, "note": "Date passed"},
         ]
@@ -314,7 +314,7 @@ def test_staff_declined_and_submitted_and_unbuilt_kinds(env):
     tell_event.tell_event(11)
     assert len(tg.sent) == 1  # submitted sends nothing
 
-    for event_id, kind in ((12, "offer_sent"), (13, "info_asked"), (14, "closed")):
+    for event_id, kind in ((12, "offer_ended"), (13, "info_asked"), (14, "closed")):
         with pytest.raises(NotImplementedError) as exc_info:
             tell_event.tell_event(event_id)
         assert kind in str(exc_info.value)

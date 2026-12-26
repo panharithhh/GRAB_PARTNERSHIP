@@ -13,6 +13,14 @@ DRAFT_EDIT_PREFIX = "draft:edit:"
 EDIT_FIELD_PREFIX = "edit:field:"
 EDIT_PKG_PREFIX = "edit:pkg:"
 
+OFFER_ACCEPT_PREFIX = "offer:accept:"
+OFFER_COUNTER_PREFIX = "offer:counter:"
+OFFER_DECLINE_PREFIX = "offer:decline:"
+OFFER_YES_PREFIX = "offer:yes:"
+OFFER_KEEP_PREFIX = "offer:keep:"
+COUNTER_CONFIRM_PREFIX = "counter:ok:"
+COUNTER_EDIT_PREFIX = "counter:edit:"
+
 LABEL_CONTINUE = "▶️ Continue my proposal"
 LABEL_SEND = "📄 Send a proposal"
 LABEL_MINE = "📋 My proposals"
@@ -21,6 +29,13 @@ LABEL_UPLOAD_ANOTHER = "📄 Upload another file"
 LABEL_BACK_TO_MENU = "↩️ Back to menu"
 LABEL_CONFIRM = "✅ Confirm"
 LABEL_EDIT = "✏️ Edit"
+
+LABEL_OFFER_ACCEPT = "✅ Accept"
+LABEL_OFFER_COUNTER = "💬 Counter"
+LABEL_OFFER_DECLINE = "❌ Decline"
+LABEL_SUGGEST_CHANGE = "💬 Suggest a change"
+LABEL_KEEP_OFFER = "↩️ Keep the offer"
+LABEL_YES_DECLINE = "❌ Yes, decline"
 
 EDIT_FIELD_LABELS: tuple[tuple[str, str], ...] = (
     ("name", "Event name"),
@@ -94,3 +109,34 @@ def edit_fields_keyboard(packages: list[dict[str, Any]]) -> list[list[dict[str, 
             [{"text": LABEL_EDIT_SUPPORT, "callback_data": f"{EDIT_FIELD_PREFIX}support"}]
         )
     return rows
+
+
+def offer_keyboard(offer_id: str) -> list[list[dict[str, str]]]:
+    """Three answer buttons under an offer message (no Back to menu)."""
+    return [
+        [
+            {"text": LABEL_OFFER_ACCEPT, "callback_data": f"{OFFER_ACCEPT_PREFIX}{offer_id}"},
+            {"text": LABEL_OFFER_COUNTER, "callback_data": f"{OFFER_COUNTER_PREFIX}{offer_id}"},
+            {"text": LABEL_OFFER_DECLINE, "callback_data": f"{OFFER_DECLINE_PREFIX}{offer_id}"},
+        ]
+    ]
+
+
+def decline_confirm_keyboard(offer_id: str) -> list[list[dict[str, str]]]:
+    """Confirmation buttons shown after tapping Decline on an offer."""
+    return [
+        [{"text": LABEL_SUGGEST_CHANGE, "callback_data": f"{OFFER_COUNTER_PREFIX}{offer_id}"}],
+        [{"text": LABEL_KEEP_OFFER, "callback_data": f"{OFFER_KEEP_PREFIX}{offer_id}"}],
+        [{"text": LABEL_YES_DECLINE, "callback_data": f"{OFFER_YES_PREFIX}{offer_id}"}],
+    ]
+
+
+def counter_check_keyboard(offer_id: str) -> list[list[dict[str, str]]]:
+    """Buttons on the organizer's counter-offer summary."""
+    return [
+        [
+            {"text": LABEL_CONFIRM, "callback_data": f"{COUNTER_CONFIRM_PREFIX}{offer_id}"},
+            {"text": LABEL_EDIT, "callback_data": f"{COUNTER_EDIT_PREFIX}{offer_id}"},
+        ],
+        [{"text": LABEL_KEEP_OFFER, "callback_data": f"{OFFER_KEEP_PREFIX}{offer_id}"}],
+    ]

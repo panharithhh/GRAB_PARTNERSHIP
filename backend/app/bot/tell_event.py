@@ -1,23 +1,34 @@
-"""Notify an organizer about a request decision. Owner: FS3.
+"""Notify an organizer or staff group about a request event. Owner: FS3.
 
 Never show the organizer a score, the budget or a staff name.
 Never log organizer names, phone numbers or message text.
 """
 from typing import Any
 
-from app.bot import buttons, draft_flow, handlers, messages, store
+from app.bot import buttons, draft_flow, group_alert, handlers, messages, offer_flow, store
+from app.services import supabase
 
 _TODO_BY_KIND = {
-    "offer_sent": "TODO FS3 2.1",
-    "offer_sent_again": "TODO FS3 2.1",
-    "offer_accepted": "TODO FS3 2.1",
-    "offer_countered": "TODO FS3 2.1",
-    "offer_declined": "TODO FS3 2.1",
-    "offer_ended": "TODO FS3 2.1",
-    "still_interested": "TODO FS3 2.1",
     "info_asked": "TODO FS3 2.4",
     "info_answered": "TODO FS3 2.4",
+    "offer_ended": "TODO FS3 3.1",
     "closed": "TODO FS3 3.1",
+    "still_interested": "TODO FS3 2.1",
+}
+
+_GROUP_OFFER_TEMPLATES = {
+    "offer_accepted": messages.GROUP_OFFER_ACCEPTED,
+    "offer_countered": messages.GROUP_COUNTER,
+    "offer_declined": messages.GROUP_OFFER_DECLINED,
+}
+
+_SUPPORTED_KINDS = {
+    "submitted",
+    "approved",
+    "staff_declined",
+    "offer_sent",
+    "offer_sent_again",
+    *_GROUP_OFFER_TEMPLATES,
 }
 
 
@@ -38,7 +49,7 @@ def _format_approved_amount(
 
 
 def tell_event(event_id: int) -> None:
-    """Send the organizer notification for one row in request_events."""
+    """Send the notification for one row in request_events."""
     event = store.get_request_event(event_id)
     if not event:
         return
@@ -48,7 +59,7 @@ def tell_event(event_id: int) -> None:
         # Confirm already sent RECEIVED.
         return
 
-    if kind not in ("approved", "staff_declined"):
+    if kind not in _SUPPORTED_KINDS:
         todo = _TODO_BY_KIND.get(str(kind), "TODO FS3 2.1/2.4/3.1")
         raise NotImplementedError(f"tell_event kind '{kind}' is not built yet ({todo})")
 
@@ -56,9 +67,52 @@ def tell_event(event_id: int) -> None:
     if not request:
         return
 
+    if kind in _GROUP_OFFER_TEMPLATES:
+        # Bot already answered the organizer; notify the staff group only.
+        group_alert.send_event_alert(_GROUP_OFFER_TEMPLATES[kind], request["id"])
+        return
+
     organizer_id = request["organizer_id"]
     organizer = store.get_organizer_by_id(organizer_id)
     if not organizer:
+        return
+
+    if kind in ("offer_sent", "offer_sent_again"):
+        offer_id = event.get("offer_id")
+        if not offer_id:
+            return
+        offer = store.get_offer_by_id(offer_id)
+        if not offer or offer.get("status") != "open":
+            return
+        if store.has_offer_bot_message(offer_id):
+            return
+
+        end_date = offer_flow.format_end_date(offer["ends_at"])
+        amount = float(offer["amount"])
+        includes = str(offer.get("includes") or "").strip()
+        if amount == 0:
+            template = messages.OFFER_NO_MONEY if kind == "offer_sent" else messages.KEEP_OFFER_NO_MONEY
+            text = template.format(includes=includes, event=request["name"], date=end_date)
+        else:
+            template = messages.OFFER if kind == "offer_sent" else messages.KEEP_OFFER
+            text = template.format(
+                amount=draft_flow.format_usd(amount),
+                event=request["name"],
+                includes=includes,
+                date=end_date,
+            )
+
+        tg_msg_id = handlers._send_reply_id(
+            organizer_id,
+            organizer["tg_chat_id"],
+            text,
+            buttons.offer_keyboard(offer_id),
+            request_id=request["id"],
+            offer_id=offer_id,
+            keep_waiting_on_error=True,
+        )
+        if tg_msg_id is not None:
+            supabase.offer_delivered(offer_id)
         return
 
     if kind == "approved":
