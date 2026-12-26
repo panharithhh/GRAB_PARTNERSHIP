@@ -3,11 +3,14 @@
 Never log organizer names, phone numbers or message text.
 """
 from datetime import datetime
+import logging
 from typing import Any, Callable
 
 from app.bot import buttons, messages, parse_answers, store
 from app.services import supabase, telegram
 from app.services.telegram import TelegramError
+
+logger = logging.getLogger(__name__)
 
 SendFn = Callable[[str, int, str, list[list[dict[str, str]]] | None], int | None]
 
@@ -27,6 +30,26 @@ def _safe_remove_buttons(chat_id: int, message_id: int | None) -> None:
             telegram.remove_buttons(chat_id, message_id)
         except TelegramError:
             pass
+
+
+def remove_all_offer_buttons(
+    chat_id: int,
+    request_id: str | None,
+    *,
+    offer_id: str | None = None,
+    extra_ids: tuple[int | None, ...] = (),
+) -> None:
+    """Remove buttons from every offer message (including reminders) plus extra message IDs."""
+    seen: set[int] = set()
+    candidates: list[int | None] = list(extra_ids)
+    if request_id is not None:
+        candidates.extend(store.list_offer_bot_tg_message_ids(request_id, offer_id=offer_id))
+    elif offer_id is not None:
+        candidates.append(store.get_offer_bot_tg_message_id(offer_id))
+    for msg_id in candidates:
+        if isinstance(msg_id, int) and msg_id not in seen:
+            seen.add(msg_id)
+            _safe_remove_buttons(chat_id, msg_id)
 
 
 def _offer_owned_by_chat(offer_id: str, chat_id: int) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
@@ -68,7 +91,7 @@ def _handle_closed_or_missing(
     _safe_remove_buttons(chat_id, message_id)
     offer, _ = _offer_owned_by_chat(offer_id, chat_id)
     if offer is not None:
-        _safe_remove_buttons(chat_id, store.get_offer_bot_tg_message_id(offer_id))
+        remove_all_offer_buttons(chat_id, offer["request_id"], offer_id=offer_id, extra_ids=(message_id,))
         _clear_counter_if_matches(organizer_id, conversation, offer_id)
         if offer.get("status") in _ALREADY_DECIDED_STATUSES:
             # Second tap on an offer this organizer already decided: silent cleanup only.
@@ -153,12 +176,15 @@ def handle_accept(
             return
         raise
 
-    _safe_remove_buttons(chat_id, message_id)
-    _safe_remove_buttons(chat_id, store.get_offer_bot_tg_message_id(offer_id))
-    _clear_counter_if_matches(organizer_id, conversation, offer_id)
-
     offer = store.get_offer_by_id(offer_id)
     request = store.get_request_by_id(offer["request_id"]) if offer else None
+    remove_all_offer_buttons(
+        chat_id,
+        offer["request_id"] if offer else None,
+        offer_id=offer_id,
+        extra_ids=(message_id,),
+    )
+    _clear_counter_if_matches(organizer_id, conversation, offer_id)
     phone = request["phone"] if request else ""
     contact_days = store.get_delivery_settings()["contact_days"]
     text = f"{messages.THANK_YOU} {messages.CONTACT_SOON.format(days=contact_days, phone=phone)}"
@@ -202,8 +228,13 @@ def handle_decline_yes(
             return
         raise
 
-    _safe_remove_buttons(chat_id, message_id)
-    _safe_remove_buttons(chat_id, store.get_offer_bot_tg_message_id(offer_id))
+    offer = store.get_offer_by_id(offer_id)
+    remove_all_offer_buttons(
+        chat_id,
+        offer["request_id"] if offer else None,
+        offer_id=offer_id,
+        extra_ids=(message_id,),
+    )
     _clear_counter_if_matches(organizer_id, conversation, offer_id)
     send_fn(organizer_id, chat_id, messages.OFFER_DECLINED, buttons.back_to_menu_keyboard())
 
@@ -456,11 +487,50 @@ def handle_counter_confirm(
             return
         raise
 
-    _safe_remove_buttons(chat_id, message_id)
-    _safe_remove_buttons(chat_id, counter.get("offer_message_id") or store.get_offer_bot_tg_message_id(offer_id))
+    offer = store.get_offer_by_id(offer_id)
+    remove_all_offer_buttons(
+        chat_id,
+        offer["request_id"] if offer else None,
+        offer_id=offer_id,
+        extra_ids=(message_id, counter.get("offer_message_id")),
+    )
     store.update_conversation(organizer_id, step="menu", remove_keys=("counter",))
     if store.get_open_draft(organizer_id):
         send_fn(organizer_id, chat_id, messages.COUNTER_SENT, None)
         _show_open_draft_menu_if_any(organizer_id, chat_id, send_fn)
     else:
         send_fn(organizer_id, chat_id, messages.COUNTER_SENT, buttons.back_to_menu_keyboard())
+
+
+def handle_still_interested(
+    request_id: str,
+    organizer_id: str,
+    chat_id: int,
+    message_id: int | None,
+    send_fn: SendFn,
+    show_my_proposals_fn: Callable[[str, int], None],
+) -> None:
+    """Handle tapping 'I’m still interested' after an offer ended."""
+    try:
+        supabase.still_interested(request_id, chat_id)
+    except supabase.RuleError as err:
+        if str(err) in ("already_changed", "not_found"):
+            _safe_remove_buttons(chat_id, message_id)
+            request = store.get_request_by_id(request_id)
+            if (
+                request is not None
+                and request.get("organizer_id") == organizer_id
+                and request.get("status") == "in_discussion"
+            ):
+                # Second tap after already moved to in_discussion: silent cleanup only.
+                return
+            show_my_proposals_fn(organizer_id, chat_id)
+            return
+        raise
+    except Exception:
+        # Unexpected error: keep the button so the organizer can try again.
+        logger.warning("Unexpected error in still_interested")
+        return
+
+    _safe_remove_buttons(chat_id, message_id)
+    send_fn(organizer_id, chat_id, messages.TEAM_WILL_REPLY, buttons.back_to_menu_keyboard())
