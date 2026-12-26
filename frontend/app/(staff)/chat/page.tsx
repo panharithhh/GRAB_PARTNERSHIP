@@ -1,5 +1,5 @@
-import { NotBuilt } from "@/components/NotBuilt";
+import { ChatPage } from "@/components/ChatPage";
 
 export default function Page() {
-  return <NotBuilt title="Chat" cases="7.7 to 7.19" />;
+  return <ChatPage />;
 }
